@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Ekskul Binekas</title><meta name="robots" content="noindex,nofollow">
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--tx:#182033;--mut:#667089;--line:#e2e6ef;--g:#12823f;--o:#e8730f;--soft:#eaf6ee;--warn:#fff3df}
+@media(prefers-color-scheme:dark){:root{--bg:#11141c;--card:#1b202b;--tx:#eef1f7;--mut:#a3acc0;--line:#2e3545;--g:#2fae65;--soft:#17301f;--warn:#352a15}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+header{background:#182033;color:#fff;padding:16px}header h1{margin:0;font-size:18px}main{max-width:1000px;margin:auto;padding:14px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 12px;cursor:pointer}.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:600}.bahaya{border-color:#c0392b;color:#c0392b}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}h2{font-size:17px;margin:4px 0 10px}h3{margin:0 0 8px;font-size:15px}.mut{color:var(--mut);font-size:13px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+label{display:block;font-size:13px;margin:10px 0 4px}input,textarea{font:inherit;width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
+.note{background:var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}.chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--warn)}.chip.lunas{background:var(--soft);color:var(--g)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;padding:7px;border-bottom:1px solid var(--line);vertical-align:top}.two{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+</style></head><body>
+<header><h1>🔒 Admin · Ekskul SD Binekas</h1></header><main id="app">Memuat…</main>
+<script src="config.js"></script>
+<script src="katalog.js"></script>
+<script>
+const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tgl=d=>d?new Date(d).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}):'-';
+const mem={};const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(mem[k]??d)}catch(e){return mem[k]??d}},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const label={menunggu:'Menunggu bayar',lunas:'Lunas',batal:'Gagal / kedaluwarsa'};
+let LIVE=false,pin='',orders=[],setting=SETTING_AWAL,test=0,msg='',konfirm='',masuk=false;
+const RUN=(fn,...a)=>{
+ if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(new Error(String((e&&e.message)||e).replace(/^Error:\s*/,'')))) [fn](...a));
+ const U=window.API_URL;if(!U)return Promise.reject(new Error('offline'));
+ return fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})}).then(r=>r.json(),()=>{throw new Error('Koneksi gagal. Periksa internet lalu coba lagi.')}).then(j=>{if(!j.ok)throw new Error(j.error||'Terjadi kesalahan');return j.data})};
+async function api(path,body){const p=path.split('?')[0];
+ if(p==='api/info')return RUN('apiInfo');
+ if(p==='api/admin/data')return RUN('apiAdminData',pin);
+ if(p==='api/admin/status')return RUN('apiAdminStatus',pin,body);
+ if(p==='api/admin/hapus')return RUN('apiAdminHapus',pin,body);
+ if(p==='api/admin/setting')return RUN('apiAdminSetting',pin,body);
+ if(p==='api/admin/cek')return RUN('apiAdminCek',pin);
+ throw new Error('Tidak dikenal')}
+async function init(){try{LIVE=!!(await api('api/info')).live}catch(e){}if(!LIVE){orders=store.get('orders',[]);setting=store.get('setting',SETTING_AWAL);masuk=true}render()}
+async function muat(){const j=await api('api/admin/data');orders=j.orders;setting=j.setting;test=j.test;masuk=true}
+const kuota=()=>{const k={};orders.filter(o=>o.status==='lunas').forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k};
+function csv(){const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};return [['No','Tanggal','Siswa','Kelas','Nama kelas','Jenis kelamin','Orang tua','WA','Email','Rincian','Total','Metode','Status','Batas bayar'],...orders.map(o=>[o.id,o.dibuat,o.siswa.nama,o.siswa.kelas,o.siswa.rombel,o.siswa.gender,o.siswa.ortu,o.siswa.wa,o.siswa.email,o.items.map(i=>i.nama+(i.jadwal?' ('+i.jadwal+')':'')).join('; '),o.total,o.metode,label[o.status],o.kedaluwarsa])].map(r=>r.map(q).join(',')).join('\n')}
+function render(){
+ if(!masuk){$('#app').innerHTML=`${msg?`<div class="note">${esc(msg)}</div>`:''}<div class="card"><label>Kata sandi admin</label><input id="pin" type="password" autocomplete="current-password"><p><button class="pri" data-act="login">Masuk</button></p></div>`;return}
+ const lunas=orders.filter(o=>o.status==='lunas'),k=kuota();
+ $('#app').innerHTML=(LIVE?'':'<div class="note"><b>Mode simulasi.</b> Halaman ini membaca data simulasi di perangkat ini dan belum memakai kata sandi. Di versi server, halaman ini dikunci kata sandi.</div>')+(test?`<div class="note"><b>MODE UJI</b> aktif, tagihan hanya ${rp(test)}. Hapus data uji sebelum dipakai sungguhan.</div>`:'')+(msg?`<div class="note"><b>${esc(msg)}</b></div>`:'')+`
+ <div class="two"><div class="card"><h3>Ringkasan</h3><div class="row"><span>Pendaftaran</span><b>${orders.length}</b></div><div class="row"><span>Lunas</span><b>${lunas.length}</b></div><div class="row"><span>Menunggu bayar</span><b>${orders.filter(o=>o.status==='menunggu').length}</b></div><div class="row"><span>Dana lunas</span><b>${rp(lunas.reduce((n,o)=>n+(o.bayar||o.total),0))}</b></div>${LIVE?'<p><button data-act="cek">Cek pembayaran sekarang</button></p>':''}</div>
+ <div class="card"><h3>Kuota per ekskul (lunas)</h3>${KATALOG.map(e=>`<div class="row"><span>${e.nama}</span><span>${k[e.id]||0} / min ${e.min} ${(k[e.id]||0)>=e.min?'✅':''}</span></div>`).join('')}</div></div>
+ <div class="card"><h2>Pendaftar</h2><div class="scroll"><table><tr><th>Siswa</th><th>Rincian</th><th>Total</th><th>Status</th><th></th></tr>${orders.slice().reverse().map(o=>`<tr><td><b>${esc(o.siswa.nama)}</b><br>Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)}<br>${esc(o.siswa.ortu)}<br>${esc(o.siswa.wa)}<br>${esc(o.siswa.email||'')}<br><span class="mut">${esc(o.id)}</span></td><td>${o.items.map(i=>esc(i.nama)).join('<br>')}</td><td>${rp(o.total)}<br><span class="mut">${esc(o.metode)}${o.bayar&&o.bayar!==o.total?'<br>dibayar '+rp(o.bayar):''}</span></td><td><span class="chip ${o.status}">${label[o.status]}</span><br><span class="mut">batas ${tgl(o.kedaluwarsa)}</span></td><td>${o.status!=='lunas'?`<button data-ver="${esc(o.id)}" data-st="lunas">Tandai lunas</button> `:''}${o.status==='menunggu'?`<button data-ver="${esc(o.id)}" data-st="batal">Batalkan</button> `:''}<button class="bahaya" data-del="${esc(o.id)}">${konfirm===o.id?'Yakin hapus?':'Hapus'}</button></td></tr>`).join('')}</table></div>${orders.length?'':'<p class="mut">Belum ada data.</p>'}</div>
+ <div class="card"><h2>Pengaturan</h2><div class="two"><div><label>Periode</label><input id="periode" value="${esc(setting.periode)}"><label>Pendaftaran dibuka (tanggal)</label><input id="buka" type="date" value="${esc(setting.buka)}"><label>Pendaftaran ditutup (tanggal, sampai jam 23.59)</label><input id="batas" type="date" value="${esc(setting.batas)}"><label>Masa berlaku tagihan (hari, maks 30)</label><input id="hari" type="number" min="1" max="30" value="${setting.hariBayar||14}"><label>Daftar kelas (satu per baris, contoh: 5 Rucita)</label><textarea id="kelas" rows="6" style="font:inherit;width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx)" placeholder="Kosong = orang tua mengetik nama kelas sendiri">${esc((setting.kelas||[]).join('\n'))}</textarea><p class="mut">Tagihan berlaku sejumlah hari ini, tetapi tidak melewati tanggal tutup.</p></div>
+ <div><h3>Jumlah pertemuan per ekskul</h3>${KATALOG.map(e=>`<label>${e.nama}</label><input type="number" min="0" max="60" data-pert="${e.id}" value="${setting.pertemuan[e.id]||''}" placeholder="belum diisi">`).join('')}</div></div><p><button class="pri" data-act="simpan">Simpan pengaturan</button></p></div>
+ <div class="card"><h2>Ekspor</h2><button data-act="csv">Unduh / tampilkan CSV</button><textarea id="csv" rows="5" hidden></textarea></div>`;
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,y=scrollY;
+ try{
+ if(d.act==='login'){pin=$('#pin').value;await muat();msg=''}
+ else if(d.ver){if(LIVE){await api('api/admin/status',{id:d.ver,status:d.st});await muat()}else{orders.find(o=>o.id===d.ver).status=d.st;store.set('orders',orders)}msg=''}
+ else if(d.del){if(konfirm!==d.del){konfirm=d.del;render();return}konfirm='';if(LIVE){await api('api/admin/hapus',{id:d.del});await muat()}else{orders=orders.filter(o=>o.id!==d.del);store.set('orders',orders)}msg='Data dihapus'}
+ else if(d.act==='simpan'){const s={periode:$('#periode').value,buka:$('#buka').value,batas:$('#batas').value,hariBayar:Math.min(30,Math.max(1,+$('#hari').value||14)),kelas:$('#kelas').value.split('\n').map(x=>x.trim()).filter(parseKelas),pertemuanDefault:0,pertemuan:{}};document.querySelectorAll('[data-pert]').forEach(i=>{if(+i.value)s.pertemuan[i.dataset.pert]=+i.value});if(LIVE){await api('api/admin/setting',{...s});await muat()}else{store.set('setting',s);setting=s}msg='Pengaturan tersimpan'}
+ else if(d.act==='csv'){const t=csv();render();const x=$('#csv');x.hidden=false;x.value=t;if(LIVE){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['﻿'+t],{type:'text/csv'}));l.download='Pendaftar Ekskul.csv';l.click()}return}
+ else if(d.act==='cek'){const r=await api('api/admin/cek');await muat();msg=r.diperiksa+' tagihan dicek ke Midtrans'}
+ else return;
+ render();scrollTo(0,d.act==='login'?0:y);
+ }catch(err){msg=err.message;render();scrollTo(0,0)}
+});
+init();
+</script></body></html>
