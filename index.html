@@ -31,7 +31,7 @@ const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tgl=d=>new Date(d).toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB';
 const mem={};const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(mem[k]??d)}catch(e){return mem[k]??d}},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let waVer=true,masukS={},anak=store.get('anak',[]),akun=null,otpS={},LIVE=false,TEST=0,view='siswa',cart=store.get('cart',{}),siswa=store.get('siswa',{}),metode=store.get('metode',''),order=null,setting=SETTING_AWAL,kuota={},msg='',hari='Semua',orders=store.get('orders',[]);
+let cekInfo='',waVer=true,masukS={},anak=store.get('anak',[]),akun=null,otpS={},LIVE=false,TEST=0,view='siswa',cart=store.get('cart',{}),siswa=store.get('siswa',{}),metode=store.get('metode',''),order=null,setting=SETTING_AWAL,kuota={},msg='',hari='Semua',orders=store.get('orders',[]);
 const RUN=(fn,...a)=>{
  if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(new Error(String((e&&e.message)||e).replace(/^Error:\s*/,'')))) [fn](...a));
  const U=window.API_URL;if(!U)return Promise.reject(new Error('offline'));
@@ -109,7 +109,7 @@ function vBayar(){
  let p='';
  if(o.status==='lunas')p=`<div class="note ok"><b>✅ ${LIVE?'Pembayaran diterima':'SIMULASI: tagihan ditandai lunas'}.</b> Simpan nomor pendaftaran ini. Pendaftaran selesai.</div>`;
  else if(o.status==='batal')p='<div class="note">Tagihan gagal atau sudah kedaluwarsa. Silakan daftar ulang.</div><button class="pri" data-act="baru">Daftar ulang</button>';
- else{p=`<div class="note">Bayar sebelum <b>${tgl(o.kedaluwarsa)}</b></div>`+(LIVE?`<a class="btn pri" href="${esc(o.url)}">Bayar sekarang (${m.nama})</a> <button data-act="cek">Cek status</button><p class="mut">Setelah dibayar, status berubah lunas otomatis. Jika belum berubah, tekan Cek status.</p>`:`<div class="note"><b>Contoh ${m.nama}</b><br>Di versi tersambung, di sini muncul halaman resmi ${m.nama} dan status berubah lunas otomatis.</div><button class="pri" data-act="sim">Simulasikan pembayaran berhasil</button>`)}
+ else{p=`<div class="note">Bayar sebelum <b>${tgl(o.kedaluwarsa)}</b></div>`+(LIVE?`<a class="btn pri" href="${esc(o.url)}">Bayar sekarang (${m.nama})</a> <button data-act="cek">Cek status</button><p class="mut">Setelah dibayar, status berubah lunas otomatis. Jika belum berubah, tekan Cek status.</p>${cekInfo?`<div class="note">${esc(cekInfo)}</div>`:''}`:`<div class="note"><b>Contoh ${m.nama}</b><br>Di versi tersambung, di sini muncul halaman resmi ${m.nama} dan status berubah lunas otomatis.</div><button class="pri" data-act="sim">Simulasikan pembayaran berhasil</button>`)}
  return `<h2>Tagihan</h2><div class="card"><div class="mut">No. pendaftaran</div><div class="big">${esc(o.id)}</div><span class="chip ${o.status}">${label[o.status]}</span>
  <p><b>${esc(o.siswa.nama)}</b> · Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)}</p>${o.items.map(i=>`<div class="row"><span>${esc(i.nama)}${i.jadwal?'<br><small class="mut">'+esc(i.jadwal)+'</small>':''}</span><span>${rp(i.harga)}</span></div>`).join('')}<div class="row"><b>Total</b><span class="harga">${rp(o.total)}</span></div>${o.bayar&&o.bayar!==o.total?`<div class="note" style="margin-top:8px">MODE UJI: yang dibayar hanya ${rp(o.bayar)}</div>`:''}</div><div class="card">${p}</div><button data-act="baru">Daftar siswa lain</button>`;
 }
@@ -158,7 +158,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(a==='kosong'){otpS={};siswa={};cart={};metode='';store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
  if(a==='baru'){siswa={ortu:siswa.ortu,email:siswa.email,wa:siswa.wa};cart={};store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
  if(a==='sim'){order.status='lunas';orders=orders.map(o=>o.id===order.id?order:o);store.set('orders',orders);return render()}
- if(a==='cek'){order=await api('api/order?id='+order.id);return render()}
+ if(a==='cek'){b.disabled=true;b.textContent='Memeriksa…';order=await api('api/order?id='+order.id);const jam=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});cekInfo=order.status==='lunas'?'':'Diperiksa pukul '+jam+': pembayaran belum terdeteksi. Jika sudah membayar, tunggu 1-2 menit lalu tekan Cek status lagi.';return render()}
  if(a==='cari'){order=await api('api/order?id='+encodeURIComponent($('#cari').value.trim()));return go('bayar')}
  }catch(err){msg=err.message;render();scrollTo(0,0)}
 });
