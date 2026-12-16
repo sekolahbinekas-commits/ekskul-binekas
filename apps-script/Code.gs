@@ -86,7 +86,7 @@ function kodeUnik_(){ // 3 digit yang belum dipakai tagihan lain yang masih akti
   for(let i=101;i<=999;i++)if(!pakai.has(i))pool.push(i);
   const a=pool.length?pool:[101,999];return a[Math.floor(Math.random()*a.length)];
 }
-const API_BOLEH_=['apiInfo','apiOtpKirim','apiOtpCek','apiOrder','apiBuat','apiBukti','apiMasukKirim','apiMasukCek','apiSaya','apiAdminData','apiAdminStatus','apiAdminBukti','apiAdminHapus','apiAdminSetting','apiAdminCek'];
+const API_BOLEH_=['apiInfo','apiOtpKirim','apiOtpCek','apiOrder','apiBuat','apiBukti','apiBatal','apiMasukKirim','apiMasukCek','apiSaya','apiAdminData','apiAdminStatus','apiAdminBukti','apiAdminHapus','apiAdminSetting','apiAdminCek'];
 const json_=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 function doPost(e){
   let n;try{n=JSON.parse(e.postData.contents)}catch(err){return ContentService.createTextOutput('OK')}
@@ -176,6 +176,16 @@ function apiBukti(b){
   });
   emailAdminBukti_(o);
   return pub_(o);
+}
+function apiBatal(sesi,id){ // orang tua membatalkan tagihannya sendiri (belum lunas)
+  const p=String(sesi||'').split('|');if(p[0]!=='email'||!tandaSah_('email:'+p[1],p[2]))throw new Error('Masuk dulu lewat "Sudah pernah daftar?" supaya kami tahu ini Anda');
+  const e=normEmail(p[1]);
+  return pub_(lock_(()=>{
+    const o=semua_().find(x=>x.id===String(id));if(!o||normEmail(o.siswa.email)!==e)throw new Error('Tagihan tidak ditemukan');
+    if(o.status==='lunas')throw new Error('Pembayaran sudah diterima, hubungi admin sekolah jika perlu pembatalan');
+    if(o.status==='batal')return o;
+    o.status='batal';o.dibatalkan='orangtua';simpanOrder_(o);return o;
+  }));
 }
 function apiMasukKirim(b){
   const t=String((b||{}).tujuan||'').trim();if(t.indexOf('@')<0)throw new Error('Masukkan alamat email yang dipakai saat mendaftar');
