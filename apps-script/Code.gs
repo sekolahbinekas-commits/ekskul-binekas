@@ -87,7 +87,7 @@ function kodeUnik_(){ // 3 digit yang belum dipakai tagihan lain yang masih akti
   for(let i=101;i<=999;i++)if(!pakai.has(i))pool.push(i);
   const a=pool.length?pool:[101,999];return a[Math.floor(Math.random()*a.length)];
 }
-const API_BOLEH_=['apiInfo','apiOtpKirim','apiOtpCek','apiOrder','apiBuat','apiBukti','apiBatal','apiPerbarui','apiMasukKirim','apiMasukCek','apiSaya','apiAdminData','apiAdminStatus','apiAdminBukti','apiAdminHapus','apiAdminSetting','apiAdminCek'];
+const API_BOLEH_=['apiInfo','apiOtpKirim','apiOtpCek','apiOrder','apiBuat','apiBukti','apiBatal','apiPerbarui','apiMasukKirim','apiMasukCek','apiSaya','apiAnak','apiAdminData','apiAdminStatus','apiAdminBukti','apiAdminHapus','apiAdminSetting','apiAdminCek'];
 const json_=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 function doPost(e){
   let n;try{n=JSON.parse(e.postData.contents)}catch(err){return ContentService.createTextOutput('OK')}
@@ -217,6 +217,23 @@ function apiMasukKirim(b){
 function apiMasukCek(b){
   const e=normEmail((b||{}).tujuan);if(!cariProfilEmail_(e))throw new Error('Kode salah');
   const r=otpCek_({tujuan:e,kode:b.kode});return {kanal:'email',tujuan:e,token:r.token};
+}
+function apiAnak(sesi,aksi,idx,data){ // orang tua mengubah / menghapus data anak di akunnya (tagihan lama tidak berubah)
+  const p=String(sesi||'').split('|');if(p[0]!=='email'||!tandaSah_('email:'+p[1],p[2]))throw new Error('Sesi berakhir, masuk lagi');
+  return lock_(()=>{
+    const e=normEmail(p[1]),t=tab_('Profil',['email','wa','orang tua','anak (json)'],[2]),n=t.getLastRow();
+    const v=n>1?t.getRange(2,1,n-1,4).getValues():[],i=v.findIndex(r=>r[0]===e);if(i<0)throw new Error('Sesi berakhir, masuk lagi');
+    const anak=JSON.parse(v[i][3]||'[]'),k=Number(idx);if(!(k>=0&&k<anak.length))throw new Error('Data anak tidak ditemukan');
+    if(aksi==='hapus')anak.splice(k,1);
+    else if(aksi==='ubah'){
+      data=data||{};const a={nama:clip_(data.nama),kelas:String(data.kelas||''),rombel:clip_(data.rombel),gender:data.gender};
+      validasiSiswa({nama:a.nama,kelas:a.kelas,rombel:a.rombel,gender:a.gender,email:e,ortu:String(v[i][2]||'x'),wa:String(v[i][1])||'081234567890'});
+      if(anak.some((x,j)=>j!==k&&x.nama.toLowerCase()===a.nama.toLowerCase()&&String(x.kelas)===a.kelas&&x.rombel===a.rombel))throw new Error('Data anak yang sama sudah ada');
+      anak[k]=a;
+    }else throw new Error('Aksi tidak dikenal');
+    t.getRange(i+2,4,1,1).setValues([[JSON.stringify(anak)]]);
+    return {anak:anak};
+  });
 }
 function apiSaya(sesi){
   const p=String(sesi||'').split('|');if(p[0]!=='email'||!tandaSah_('email:'+p[1],p[2]))throw new Error('Sesi berakhir, masuk lagi');

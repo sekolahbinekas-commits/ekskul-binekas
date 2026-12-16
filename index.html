@@ -34,7 +34,7 @@ const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tgl=d=>new Date(d).toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB';
 const mem={};const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(mem[k]??d)}catch(e){return mem[k]??d}},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let konfBatal='',cekInfo='',buktiData='',buktiNama='',kirimBusy=false,waVer=true,masukS={},anak=store.get('anak',[]),akun=null,otpS={},LIVE=false,TEST=0,view='siswa',cart=store.get('cart',{}),siswa=store.get('siswa',{}),metode=store.get('metode',''),order=null,setting=SETTING_AWAL,kuota={},msg='',hari='Semua',orders=store.get('orders',[]);
+let konfBatal='',editAnak=null,konfHapusAnak=-1,cekInfo='',buktiData='',buktiNama='',kirimBusy=false,waVer=true,masukS={},anak=store.get('anak',[]),akun=null,otpS={},LIVE=false,TEST=0,view='siswa',cart=store.get('cart',{}),siswa=store.get('siswa',{}),metode=store.get('metode',''),order=null,setting=SETTING_AWAL,kuota={},msg='',hari='Semua',orders=store.get('orders',[]);
 const RUN0=(fn,...a)=>{
  if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(new Error(String((e&&e.message)||e).replace(/^Error:\s*/,'')))) [fn](...a));
  const U=window.API_URL;if(!U)return Promise.reject(new Error('offline'));
@@ -48,6 +48,7 @@ async function api(path,body){const q=path.split('?'),p=q[0];
  if(p==='api/info')return RUN('apiInfo');
  if(p==='api/order')return body?RUN('apiBuat',body):RUN('apiOrder',new URLSearchParams(q[1]).get('id'));
  if(p==='api/batal')return RUN('apiBatal',body.sesi,body.id);
+ if(p==='api/anak')return RUN('apiAnak',body.sesi,body.aksi,body.idx,body.data);
  if(p==='api/bukti')return RUN('apiBukti',body);
  if(p==='api/otp/kirim')return RUN('apiOtpKirim',body);
  if(p==='api/otp/cek')return RUN('apiOtpCek',body);
@@ -159,7 +160,7 @@ function vAkun(){
  const a=akun;if(!a)return vMasuk();
  const mn=a.orders.filter(o=>o.status==='menunggu'),vf=a.orders.filter(o=>o.status==='verifikasi'),sisa=mn.reduce((t,o)=>t+(o.bayar||o.total),0),lunas=a.orders.filter(o=>o.status==='lunas');
  return `<h2>Halo, ${esc(a.ortu)}</h2><div class="card"><div class="mut">${esc(a.email||'')}</div><div class="row"><span>Pendaftaran</span><b>${a.orders.length}</b></div><div class="row"><span>Sudah lunas</span><b>${lunas.length}</b></div><div class="row"><span>Menunggu pembayaran</span><b>${mn.length}${mn.length?' · '+rp(sisa):''}</b></div>${vf.length?`<div class="row"><span>Menunggu verifikasi admin</span><b>${vf.length}</b></div>`:''}</div>
- <div class="card"><b>Daftarkan ekskul untuk:</b>${a.anak.map((k,i)=>`<div class="row"><span>${esc(k.nama)}<br><small class="mut">Kelas ${esc(k.kelas)} ${esc(k.rombel)}</small></span><button class="pri" data-anak="${i}">Pilih ekskul</button></div>`).join('')||'<p class="mut">Belum ada anak tersimpan.</p>'}<p><button data-act="anak-baru">+ Tambah anak</button></p></div>
+ <div class="card"><b>Daftarkan ekskul untuk:</b>${a.anak.map((k,i)=>editAnak&&editAnak.i===i?`<div class="note"><label>Nama lengkap siswa</label><input id="ea-nama" value="${esc(editAnak.nama)}"><label>Kelas</label><select id="ea-kelas">${((setting.kelas||[]).includes(editAnak.kelas+' '+editAnak.rombel)?setting.kelas:[editAnak.kelas+' '+editAnak.rombel].concat(setting.kelas||[])).map(x=>`<option value="${esc(x)}" ${x===editAnak.kelas+' '+editAnak.rombel?'selected':''}>${esc(x)}</option>`).join('')}</select><label>Jenis kelamin</label><select id="ea-gender"><option value="L" ${editAnak.gender==='L'?'selected':''}>Laki-laki</option><option value="P" ${editAnak.gender==='P'?'selected':''}>Perempuan</option></select><p><button class="pri" data-act="anak-simpan">Simpan perubahan</button> <button data-act="anak-batal">Batal</button></p></div>`:`<div class="row"><span>${esc(k.nama)}<br><small class="mut">Kelas ${esc(k.kelas)} ${esc(k.rombel)}</small></span><span><button class="pri" data-anak="${i}">Pilih ekskul</button> <button data-act="anak-ubah" data-i="${i}">Ubah</button> ${konfHapusAnak===i?`<button class="bahaya" data-act="anak-hapus" data-i="${i}">Yakin hapus?</button> <button data-act="anak-hapus-tidak">Batal</button>`:`<button data-act="anak-hapus" data-i="${i}">Hapus</button>`}</span></div>`).join('')||'<p class="mut">Belum ada anak tersimpan.</p>'}<p><button data-act="anak-baru">+ Tambah anak</button></p></div>
  <h2>Semua tagihan</h2>${a.orders.slice().reverse().map(o=>`<div class="card"><div class="row"><b>${esc(o.siswa.nama)}</b><span class="chip ${o.status}">${lbl(o)}</span></div><div class="mut">Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)} · ${esc(o.id)}</div><div class="mut">${o.items.filter(i=>i.id===i.ekskul).map(i=>esc(i.nama)).join(', ')}</div><div class="row"><span>Total</span><b>${rp(o.bayar||o.total)}</b></div><p><button class="pri" data-buka="${esc(o.id)}">${o.status==='lunas'?'Lihat bukti':o.status==='batal'?'Lihat':o.status==='verifikasi'?'Lihat status':'Bayar / unggah bukti'}</button></p></div>`).join('')||'<div class="card mut">Belum ada pendaftaran.</div>'}
  <p style="margin-top:14px"><button data-act="keluar">Keluar dari akun</button></p>`;
 }
@@ -197,6 +198,15 @@ document.addEventListener('click',async e=>{perbaruiSesi();const b=e.target.clos
   if(LIVE){const r=await api('api/masuk/cek',{tujuan:t,kode});const j=await RUN('apiSaya',r.kanal+'|'+r.tujuan+'|'+r.token);akun={...j.profil,orders:j.orders};otpS[r.kanal]={token:r.token};simpanSesi(r.tujuan,r.token);anak=j.profil.anak;store.set('anak',anak);Object.assign(siswa,{ortu:j.profil.ortu||siswa.ortu,email:j.profil.email||siswa.email,wa:j.profil.wa||siswa.wa});store.set('siswa',siswa)}
   else{if(kode!==masukS.ans)throw new Error('Kode salah');const e=t.includes('@')?normEmail(t):normWa(t);akun={ortu:siswa.ortu,email:siswa.email,wa:siswa.wa,anak,orders:orders.filter(o=>normEmail(o.siswa.email)===normEmail(siswa.email)||normWa(o.siswa.wa)===normWa(siswa.wa))};otpS[kanal]={token:'sim'}}
   masukS={};msg='';return go('akun')}
+ if(a==='anak-ubah'){const k=akun.anak[+d.i];editAnak={i:+d.i,nama:k.nama,kelas:k.kelas,rombel:k.rombel,gender:k.gender};konfHapusAnak=-1;return render()}
+ if(a==='anak-batal'){editAnak=null;return render()}
+ if(a==='anak-hapus-tidak'){konfHapusAnak=-1;return render()}
+ if(a==='anak-simpan'){const kp=parseKelas($('#ea-kelas').value);const dt={nama:$('#ea-nama').value.trim(),kelas:kp?kp.kelas:'',rombel:kp?kp.rombel:'',gender:$('#ea-gender').value};if(!dt.nama)throw new Error('Nama siswa wajib diisi');if(!kp)throw new Error('Pilih kelas');proses(b,'Menyimpan…');
+  if(LIVE){const r=await api('api/anak',{sesi:'email|'+akun.email+'|'+otpS.email.token,aksi:'ubah',idx:editAnak.i,data:dt});akun.anak=r.anak}else akun.anak[editAnak.i]=dt;
+  anak=akun.anak;store.set('anak',anak);editAnak=null;msg='Data anak sudah diperbarui. Tagihan yang sudah dibuat tidak berubah.';return render()}
+ if(a==='anak-hapus'){const i=+d.i;if(konfHapusAnak!==i){konfHapusAnak=i;editAnak=null;return render()}proses(b,'Menghapus…');
+  if(LIVE){const r=await api('api/anak',{sesi:'email|'+akun.email+'|'+otpS.email.token,aksi:'hapus',idx:i});akun.anak=r.anak}else akun.anak.splice(i,1);
+  anak=akun.anak;store.set('anak',anak);konfHapusAnak=-1;msg='Data anak sudah dihapus. Tagihan yang sudah dibuat tetap ada.';return render()}
  if(a==='anak-baru'){siswa={ortu:akun.ortu,email:akun.email,wa:akun.wa};cart={};store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
  if(a==='kosong'){otpS={};siswa={};cart={};metode='';store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
  if(a==='baru'){siswa={ortu:siswa.ortu,email:siswa.email,wa:siswa.wa};cart={};store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
