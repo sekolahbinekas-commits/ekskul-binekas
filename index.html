@@ -52,7 +52,7 @@ async function init(){
  render();
 }
 function sweepSim(){let b=false;orders.forEach(o=>{if(o.status==='menunggu'&&new Date()>new Date(o.kedaluwarsa)){o.status='batal';b=true}});if(b)store.set('orders',orders)}
-function hitungKuota(){if(LIVE)return kuota;const k={};orders.filter(o=>o.status==='lunas').forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k}
+function hitungKuota(){if(LIVE)return kuota;const k={};orders.filter(o=>o.status==='lunas'||o.status==='menunggu').forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k}
 const pert=id=>{const n=setting.pertemuan[id]||setting.pertemuanDefault;return n?n+' pertemuan':'Jumlah pertemuan menyusul'};
 const periode=()=>LIVE?statusPeriode(setting):'buka'; // mode simulasi tidak dikunci tanggal
 const metodeObj=id=>METODE.find(m=>m.id===id);
@@ -87,7 +87,7 @@ function vPilih(){
  <div class="grid">${list.map(e=>{const c=k[e.id]||0,s=sesiSiswa(e,siswa),p=e.id in cart,bt=!p&&bentrokDengan(e,siswa,ids);return `<div class="card ${p?'sel':''}"><div class="ik">${IKON[e.id]?`<img src="${IKON[e.id]}" alt="">`:e.ikon}</div><h3>${e.nama}</h3><div class="mut">${e.desk}</div>
  <div>📅 <b>${e.hari}</b> · ⏰ ${s.jam.replace('-',' – ')}${s.lokasi?'<br>📍 '+s.lokasi:''}<br>🔢 ${pert(e.id)}</div><div class="harga">${rp(e.harga)}</div>
  ${e.ket?`<div class="mut"><b>ℹ️ ${e.ket}</b></div>`:''}${e.tambahan.filter(t=>t.opsi.some(o=>o[1])).map(t=>`<div class="mut">+ ${t.nama}${t.baru?' (pendaftar baru)':''}: ${t.opsi.filter(o=>o[1]).map(o=>(t.opsi.length>1?o[0]+' ':'')+rp(o[1])).join(' / ')}</div>`).join('')}
- <div class="mut">Minimal ${e.min} murid · ${c>=e.min?'✅ kelas dibuka':'baru '+c+' terdaftar lunas'}</div><div class="bar"><i style="width:${Math.min(100,c/e.min*100)}%"></i></div>
+ <div class="mut">Minimal ${e.min} murid · ${c>=e.min?'✅ kelas dibuka':c+' terdaftar'}</div><div class="bar"><i style="width:${Math.min(100,c/e.min*100)}%"></i></div>
  ${e.tambahan.filter(t=>t.opsi.length>1&&!(t.baru&&(cart[e.id]||{}).status!==1)).map(t=>p?`<label>${t.nama}</label><select data-op="${e.id}.${t.id}">${t.opsi.map((o,i)=>`<option value="${i}" ${(cart[e.id][t.id]||0)==i?'selected':''}>${o[0]}${o[1]?' · '+rp(o[1]):''}</option>`).join('')}</select>`:'').join('')}
  ${bt?`<div class="mut">⚠️ Bentrok dengan ${bt.nama}</div>`:''}<button class="${p?'on2':'pri'}" data-pick="${e.id}" ${bt?'disabled':''} style="margin-top:auto">${p?'✓ Dipilih (ketuk untuk batal)':'Pilih ekskul'}</button></div>`}).join('')}</div>`;
 }

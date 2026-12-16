@@ -119,7 +119,7 @@ function webhook_(n){ // webhook Midtrans (cadangan; jalur utama adalah pengecek
 // ---------- API untuk halaman orang tua (dipanggil lewat google.script.run)
 function apiInfo(){lock_(()=>cekPembayaranKilat_());const s=setting_();return {live:true,waVerif:false,test:TEST_(),setting:s,periode:statusPeriode(s),kuota:kuota_()}}
 function cekPembayaranKilat_(){let b=false;semua_().filter(kedaluwarsa_).forEach(o=>{o.status='batal';simpanOrder_(o)})}
-function kuota_(){const k={};semua_().filter(o=>o.status==='lunas').forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k}
+function kuota_(){const k={};semua_().filter(o=>o.status==='lunas'||o.status==='menunggu').forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k} // kuota = lunas + menunggu bayar
 function apiOtpKirim(b){return otpKirim_(b)}
 function apiOtpCek(b){return otpCek_(b)}
 function apiOrder(id){
