@@ -66,7 +66,7 @@ async function perbaruiSesi(paksa){const s=store.get('sesi',null);if(!s||!LIVE)r
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)perbaruiSesi()});
 async function init(){
  try{const j=await api('api/info');if(j.live){LIVE=true;TEST=j.test;waVer=j.waVerif!==false;setting=j.setting;kuota=j.kuota}}catch(e){}
- if(LIVE)await pulihSesi();
+ if(LIVE){await pulihSesi();if(!akun){siswa={};anak=[];cart={};store.set('siswa',siswa);store.set('anak',anak);store.set('cart',cart)}}
  if(!LIVE){setting=store.get('setting',SETTING_AWAL);sweepSim()}
  const id=(new URLSearchParams(location.search).get('order_id')||'').replace(/[^A-Z0-9-]/g,'').slice(0,50);
  if(LIVE&&id){try{order=await api('api/order?id='+encodeURIComponent(id));view='bayar'}catch(e){}}
@@ -98,7 +98,7 @@ function render(){
 function vSiswa(){
  const f=(k,t,ex='')=>`<label>${t}</label><input data-s="${k}" value="${esc(siswa[k])}" ${ex}>`;
  const sel=(k,t,o)=>`<label>${t}</label><select data-s="${k}"><option value="">Pilih…</option>${o.map(([v,l])=>`<option value="${v}" ${siswa[k]==v?'selected':''}>${l}</option>`).join('')}</select>`;
- return `<h2>Data siswa</h2>${siswa.nama?'<div class="note ok">Data dari kunjungan sebelumnya sudah terisi. Periksa, lalu lanjut. <button data-act="kosong" style="margin-left:6px">Kosongkan</button></div>':''}${anak.length>1||(anak.length&&!siswa.nama)?`<div class="card"><b>Anak tersimpan</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${anak.map((k,i)=>`<button data-lokal="${i}">${esc(k.nama)}</button>`).join('')}</div></div>`:''}<div class="card">${f('nama','Nama lengkap siswa')}${(setting.kelas||[]).length?sel('kelasPilih','Kelas',setting.kelas.map(k=>[k,k])):sel('kelas','Kelas',[1,2,3,4,5,6].map(n=>[n,'Kelas '+n]))+f('rombel','Nama kelas','placeholder="contoh: Rucita"')}${sel('gender','Jenis kelamin',[['L','Laki-laki'],['P','Perempuan']])}${f('ortu','Nama orang tua / wali')}${f('wa','Nomor WhatsApp orang tua','inputmode="tel" placeholder="08xxxxxxxxxx"')}${f('email','Email orang tua','type="email" inputmode="email" placeholder="nama@email.com"')}
+ return `<h2>Data siswa</h2>${akun&&siswa.nama?'<div class="note ok">Data dari akun Anda sudah terisi. Periksa, lalu lanjut.</div>':''}<div class="card">${f('nama','Nama lengkap siswa')}${(setting.kelas||[]).length?sel('kelasPilih','Kelas',setting.kelas.map(k=>[k,k])):sel('kelas','Kelas',[1,2,3,4,5,6].map(n=>[n,'Kelas '+n]))+f('rombel','Nama kelas','placeholder="contoh: Rucita"')}${sel('gender','Jenis kelamin',[['L','Laki-laki'],['P','Perempuan']])}${f('ortu','Nama orang tua / wali')}${f('wa','Nomor WhatsApp orang tua','inputmode="tel" placeholder="08xxxxxxxxxx"')}${f('email','Email orang tua','type="email" inputmode="email" placeholder="nama@email.com"')}
  <p class="mut">Kelas dan jenis kelamin dipakai untuk menampilkan jadwal yang sesuai. ${waVer?'Email dan WhatsApp':'Email'} akan diverifikasi dengan kode sebelum pembayaran.</p><button class="pri" data-act="ke-pilih" style="width:100%" ${periode()==='buka'?'':'disabled'}>Lanjut pilih ekskul →</button></div>`;
 }
 function vPilih(){
@@ -163,7 +163,7 @@ function vAkun(){
  <h2>Semua tagihan</h2>${a.orders.slice().reverse().map(o=>`<div class="card"><div class="row"><b>${esc(o.siswa.nama)}</b><span class="chip ${o.status}">${lbl(o)}</span></div><div class="mut">Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)} · ${esc(o.id)}</div><div class="mut">${o.items.filter(i=>i.id===i.ekskul).map(i=>esc(i.nama)).join(', ')}</div><div class="row"><span>Total</span><b>${rp(o.bayar||o.total)}</b></div><p><button class="pri" data-buka="${esc(o.id)}">${o.status==='lunas'?'Lihat bukti':o.status==='batal'?'Lihat':o.status==='verifikasi'?'Lihat status':'Bayar / unggah bukti'}</button></p></div>`).join('')||'<div class="card mut">Belum ada pendaftaran.</div>'}
  <p style="margin-top:14px"><button data-act="keluar">Keluar dari akun</button></p>`;
 }
-function simpanAnak(){if(!anak.some(k=>k.nama.toLowerCase()===siswa.nama.toLowerCase()&&k.kelas==siswa.kelas&&k.rombel===siswa.rombel))anak.push({nama:siswa.nama,kelas:siswa.kelas,rombel:siswa.rombel,gender:siswa.gender});store.set('anak',anak)}
+function simpanAnak(){if(LIVE)return;if(!anak.some(k=>k.nama.toLowerCase()===siswa.nama.toLowerCase()&&k.kelas==siswa.kelas&&k.rombel===siswa.rombel))anak.push({nama:siswa.nama,kelas:siswa.kelas,rombel:siswa.rombel,gender:siswa.gender});store.set('anak',anak)}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.kode){(otpS[t.dataset.kode]=otpS[t.dataset.kode]||{}).kode=t.value;return}if(t.dataset.s){if(t.dataset.s==='kelasPilih'){const k=parseKelas(t.value);siswa.kelas=k?k.kelas:'';siswa.rombel=k?k.rombel:''}if(t.dataset.s==='email')delete otpS.email;if(t.dataset.s==='wa')delete otpS.wa;siswa[t.dataset.s]=t.value;store.set('siswa',siswa)}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='bukti'){const f=t.files&&t.files[0];if(!f)return;try{buktiData=await kecilkan(f);msg=''}catch(err){buktiData='';msg=err.message}const y=scrollY;render();scrollTo(0,msg?0:y);return}if(t.dataset.op){const[a,b]=t.dataset.op.split('.');cart[a][b]=+t.value;store.set('cart',cart);const y=scrollY;render();scrollTo(0,y)}});
 document.addEventListener('click',async e=>{perbaruiSesi();const b=e.target.closest('button');if(!b)return;const d=b.dataset,y=scrollY;
