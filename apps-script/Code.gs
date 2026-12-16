@@ -110,11 +110,28 @@ function rincian_(o){
    +o.items.filter(i=>i.id===i.ekskul).map(i=>'<tr><td style="padding:6px 0;color:#6b7280">Ekskul</td><td style="padding:6px 0;text-align:right">'+esc_(i.nama)+(i.jadwal?'<br><span style="color:#6b7280;font-size:12px">'+esc_(i.jadwal)+'</span>':'')+'</td></tr>').join('')
    +'<tr><td style="padding:6px 0;color:#6b7280">Nominal transfer</td><td style="padding:6px 0;text-align:right"><b>'+rp_(o.bayar)+'</b></td></tr></table>';
 }
-function kirimEmail_(ke,subjek,judul,isi){ // tidak pernah membuat proses utama gagal
-  try{if(MailApp.getRemainingDailyQuota()<1)return false;MailApp.sendEmail({to:ke,name:'Ekskul SD Binekas',subject:subjek,body:subjek,htmlBody:kerangka_(judul,isi)});return true}catch(e){console.error('email',e);return false}
+function kirimEmail_(ke,subjek,judul,isi,lampiran){ // tidak pernah membuat proses utama gagal
+  try{if(MailApp.getRemainingDailyQuota()<1)return false;MailApp.sendEmail({to:ke,name:'Ekskul SD Binekas',subject:subjek,body:subjek,htmlBody:kerangka_(judul,isi),attachments:lampiran||[]});return true}catch(e){console.error('email',e);return false}
+}
+function tglId_(d){const B=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];const t=new Date(new Date(d).getTime()+7*36e5);return t.getUTCDate()+' '+B[t.getUTCMonth()]+' '+t.getUTCFullYear()}
+function invoicePdf_(o){ // invoice PDF (lunas); gagal -> null, email tetap terkirim tanpa lampiran
+  try{
+    const st=setting_(),rk=st.rekening||{},tgl=tglId_(o.lunas||new Date());
+    const baris=o.items.map(i=>'<tr><td style="padding:7px 8px;border-bottom:1px solid #e5e7eb">'+esc_(i.nama)+(i.jadwal&&i.id===i.ekskul?'<br><span style="color:#6b7280;font-size:11px">'+esc_(i.jadwal)+'</span>':'')+'</td><td style="padding:7px 8px;border-bottom:1px solid #e5e7eb;text-align:right">'+rp_(i.harga||0)+'</td></tr>').join('');
+    const html='<div style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:13px;padding:8px">'
+     +'<table width="100%"><tr><td><div style="font-size:12px;letter-spacing:1.5px;color:#1e3a6e">SEKOLAH BINEKAS</div><div style="font-size:24px;font-weight:bold;color:#1e3a6e">INVOICE</div></td><td style="text-align:right"><div style="display:inline-block;border:3px solid #15803d;color:#15803d;font-size:20px;font-weight:bold;padding:4px 14px">LUNAS</div></td></tr></table>'
+     +'<hr style="border:0;border-top:2px solid #1e3a6e;margin:10px 0 14px">'
+     +'<table width="100%" style="font-size:13px"><tr><td style="color:#6b7280;width:150px;padding:3px 0">No. pendaftaran</td><td><b>'+esc_(o.id)+'</b></td></tr><tr><td style="color:#6b7280;padding:3px 0">Tanggal lunas</td><td>'+esc_(tgl)+'</td></tr><tr><td style="color:#6b7280;padding:3px 0">Siswa</td><td>'+esc_(o.siswa.nama)+' &middot; Kelas '+esc_(o.siswa.kelas)+' '+esc_(o.siswa.rombel)+'</td></tr><tr><td style="color:#6b7280;padding:3px 0">Orang tua / wali</td><td>'+esc_(o.siswa.ortu)+'</td></tr><tr><td style="color:#6b7280;padding:3px 0">Email</td><td>'+esc_(o.siswa.email)+'</td></tr></table>'
+     +'<table width="100%" style="border-collapse:collapse;margin-top:16px"><tr style="background:#eef2f9"><th style="padding:8px;text-align:left">Rincian</th><th style="padding:8px;text-align:right">Biaya</th></tr>'+baris
+     +'<tr><td style="padding:7px 8px;border-bottom:1px solid #e5e7eb">Subtotal</td><td style="padding:7px 8px;border-bottom:1px solid #e5e7eb;text-align:right">'+rp_(o.total)+'</td></tr><tr><td style="padding:7px 8px;border-bottom:1px solid #e5e7eb">Kode unik transfer</td><td style="padding:7px 8px;border-bottom:1px solid #e5e7eb;text-align:right">'+rp_(o.kode||0)+'</td></tr>'
+     +'<tr><td style="padding:9px 8px;font-weight:bold;font-size:15px">Total dibayar</td><td style="padding:9px 8px;text-align:right;font-weight:bold;font-size:15px">'+rp_(o.bayar||o.total)+'</td></tr></table>'
+     +(rk.nomor?'<p style="margin-top:14px;color:#4b5563">Dibayar melalui transfer ke '+esc_(rk.bank)+' '+esc_(rk.nomor)+' a.n. '+esc_(rk.nama)+'.</p>':'')
+     +'<p style="margin-top:22px;color:#6b7280;font-size:11px">Dokumen ini dibuat otomatis oleh sistem pendaftaran ekskul SD Binekas dan sah tanpa tanda tangan.</p></div>';
+    return HtmlService.createHtmlOutput(html).getBlob().getAs('application/pdf').setName('Invoice Ekskul '+o.siswa.nama.replace(/[^A-Za-z0-9 ]/g,'').trim()+' '+o.id+'.pdf');
+  }catch(e){console.error('invoice',e);return null}
 }
 function emailLunas_(o){
-  return kirimEmail_(o.siswa.email,'Pembayaran ekskul diterima: '+o.siswa.nama,'Pembayaran Diterima ✅','<p>Yth. Bapak/Ibu '+esc_(o.siswa.ortu)+',</p><p>Pembayaran ekstrakurikuler telah kami terima dan <b>pendaftaran dinyatakan sah</b>. Terima kasih.</p>'+rincian_(o)+'<p style="font-size:13px;color:#4b5563">Simpan email ini sebagai bukti pendaftaran. Ekskul diselenggarakan jika kuota minimal peserta terpenuhi; kami akan menginformasikan bila ada perubahan.</p>');
+  return kirimEmail_(o.siswa.email,'Pembayaran ekskul diterima: '+o.siswa.nama,'Pembayaran Diterima ✅','<p>Yth. Bapak/Ibu '+esc_(o.siswa.ortu)+',</p><p>Pembayaran ekstrakurikuler telah kami terima dan <b>pendaftaran dinyatakan sah</b>. Terima kasih.</p>'+rincian_(o)+'<p style="font-size:13px;color:#4b5563">Simpan email ini sebagai bukti pendaftaran. Ekskul diselenggarakan jika kuota minimal peserta terpenuhi; kami akan menginformasikan bila ada perubahan.</p><p style="font-size:13px;color:#4b5563">Invoice pembayaran terlampir dalam format PDF.</p>',[invoicePdf_(o)].filter(Boolean));
 }
 function emailTolak_(o,alasan){
   const base=prop_('SITE_URL');
@@ -222,7 +239,7 @@ function apiAdminStatus(pin,b){ // status: lunas (terima), menunggu (tolak bukti
   admin_(pin);b=b||{};
   const r=lock_(()=>{
     const o=semua_().find(x=>x.id===b.id);if(!o||['lunas','batal','menunggu'].indexOf(b.status)<0)throw new Error('Data tidak valid');
-    const lama=o.status;o.status=b.status;if(b.status==='batal')o.dibatalkan='admin';else delete o.dibatalkan;
+    const lama=o.status;o.status=b.status;if(b.status==='batal')o.dibatalkan='admin';else delete o.dibatalkan;if(b.status==='lunas'&&lama!=='lunas')o.lunas=new Date().toISOString();
     if(b.status==='menunggu'){o.tolak=clip_(b.alasan)||'Nominal atau bukti tidak sesuai.';o.kedaluwarsa=batasBayar(setting_(),new Date()).toISOString()}else delete o.tolak;
     simpanOrder_(o);return {o:o,lama:lama};
   });
