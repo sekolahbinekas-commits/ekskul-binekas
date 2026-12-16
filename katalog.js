@@ -39,7 +39,7 @@ const awalBuka=st=>st.buka?new Date(st.buka+'T00:00:00'+TZ):null;
 const akhirTutup=st=>st.batas?new Date(st.batas+'T23:59:59'+TZ):null;
 // 'belum' | 'buka' | 'tutup'
 function statusPeriode(st,now=new Date()){const a=awalBuka(st),b=akhirTutup(st);if(a&&now<a)return 'belum';if(b&&now>b)return 'tutup';return 'buka'}
-function batasBayar(st,now=new Date()){const d=new Date(now.getTime()+(st.hariBayar||14)*864e5),b=akhirTutup(st);return b&&b<d?b:d}
+function batasBayar(st,now=new Date()){const b=akhirTutup(st);return b||new Date(now.getTime()+(st.hariBayar||14)*864e5)} // batas bayar = tanggal tutup (23.59 WIB), kapan pun daftarnya
 const parseKelas=t=>{const m=String(t||'').trim().match(/^([1-6])\s+(.+)$/);return m?{kelas:m[1],rombel:m[2].trim()}:null};
 const normWa=w=>{let d=String(w||'').replace(/\D/g,'');if(d.startsWith('0'))d='62'+d.slice(1);return d};
 const normEmail=e=>String(e||'').trim().toLowerCase();
