@@ -140,7 +140,7 @@ function invoicePdf_(o){ // invoice PDF (lunas); gagal -> null, email tetap terk
 }
 function ujiInvoice(){ // dijalankan manual dari editor: membuat invoice contoh dan menyimpannya di folder bukti
   const st=setting_(),o={id:'EKS-CONTOH0000000000',dibuat:new Date().toISOString(),lunas:new Date().toISOString(),siswa:{nama:'Contoh Siswa',kelas:'5',rombel:'Rucita',gender:'L',ortu:'Orang Tua Contoh',email:'contoh@email.com',wa:'081234567890'},items:[],total:0,kode:123,bayar:0};
-  const pil=KATALOG.slice(0,2).map(e=>({id:e.id}));const h=hitungPesanan(o.siswa,pil);o.items=h.items;o.total=h.total;o.bayar=h.total+123;
+  const pil=[{id:'btis'},{id:'karate',opsi:{status:1}}];const h=hitungPesanan(o.siswa,pil);o.items=h.items;o.total=h.total;o.bayar=h.total+123;
   const f=invoicePdf_(o);if(!f)throw new Error('Invoice gagal dibuat, lihat Log eksekusi');
   const file=folderBukti_().createFile(f);console.log('Invoice contoh: '+file.getUrl());return file.getUrl();
 }
