@@ -21,9 +21,12 @@ label{display:block;font-size:13px;margin:10px 0 4px}input,select{font:inherit;w
 .met{display:block;width:100%;text-align:left;margin-bottom:8px;white-space:normal}.met.pilih{border:2px solid var(--g);background:var(--soft)}
 .chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--warn)}.chip.lunas{background:var(--soft);color:var(--g)}.chip.verifikasi{background:#e5efff;color:#1d4fa8}.salin{font-size:13px}
 .big{font-size:22px;font-weight:700;letter-spacing:1px;word-break:break-all}footer{text-align:center;margin-top:18px}footer button{border:0;background:none;color:var(--mut);text-decoration:underline}
-.ik{height:96px;display:flex;align-items:center}.ik img{max-height:96px;max-width:100%;width:auto;height:auto}</style></head><body>
+.ik{height:96px;display:flex;align-items:center}.ik img{max-height:96px;max-width:100%;width:auto;height:auto}#bar{position:fixed;top:0;left:0;right:0;height:4px;z-index:99;background:linear-gradient(90deg,transparent,#12823f,#e8730f,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:gerak 1s linear infinite;opacity:0;pointer-events:none;transition:opacity .15s}#bar.on{opacity:1}@keyframes gerak{from{background-position:-50% 0}to{background-position:150% 0}}
+#pill{width:max-content;max-width:90vw;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#182033;color:#fff;border-radius:99px;padding:9px 18px;font-size:14px;z-index:99;box-shadow:0 4px 18px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s}#pill.on{opacity:1}
+button.proses{opacity:.7;cursor:progress}
+</style></head><body>
 <header><h1>🐝 Ekstrakurikuler Pilihan SD Binekas</h1><p id="sub"></p><div id="masukbar"></div></header>
-<div class="steps" id="steps"></div><main id="app">Memuat…</main><div id="dock"></div>
+<div class="steps" id="steps"></div><main id="app"><div class="card" style="text-align:center">⏳ Memuat data…</div></main><div id="dock"></div>
 <script src="config.js"></script>
 <script src="katalog.js"></script><script src="ikon.js"></script>
 <script>
@@ -32,10 +35,15 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const tgl=d=>new Date(d).toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB';
 const mem={};const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(mem[k]??d)}catch(e){return mem[k]??d}},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let konfBatal='',cekInfo='',buktiData='',buktiNama='',kirimBusy=false,waVer=true,masukS={},anak=store.get('anak',[]),akun=null,otpS={},LIVE=false,TEST=0,view='siswa',cart=store.get('cart',{}),siswa=store.get('siswa',{}),metode=store.get('metode',''),order=null,setting=SETTING_AWAL,kuota={},msg='',hari='Semua',orders=store.get('orders',[]);
-const RUN=(fn,...a)=>{
+const RUN0=(fn,...a)=>{
  if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(new Error(String((e&&e.message)||e).replace(/^Error:\s*/,'')))) [fn](...a));
  const U=window.API_URL;if(!U)return Promise.reject(new Error('offline'));
  return fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})}).then(r=>r.json(),()=>{throw new Error('Koneksi gagal. Periksa internet lalu coba lagi.')}).then(j=>{if(!j.ok)throw new Error(j.error||'Terjadi kesalahan');return j.data})};
+let _sibuk=0,_tm=0;const _el=i=>document.getElementById(i)||document.body.appendChild(Object.assign(document.createElement('div'),{id:i}));
+function sibuk(d,teks){_sibuk=Math.max(0,_sibuk+d);const on=_sibuk>0;_el('bar').classList.toggle('on',on);clearTimeout(_tm);const p=_el('pill');
+ if(on){p.textContent=teks||'⏳ Sedang memproses, mohon tunggu…';_tm=setTimeout(()=>p.classList.add('on'),350)}else p.classList.remove('on')}
+const RUN=(fn,...a)=>{sibuk(1);return RUN0(fn,...a).finally(()=>sibuk(-1))};
+function proses(b,teks){b.disabled=true;b.classList.add('proses');b.dataset.asal=b.textContent;b.textContent='⏳ '+teks}
 async function api(path,body){const q=path.split('?'),p=q[0];
  if(p==='api/info')return RUN('apiInfo');
  if(p==='api/order')return body?RUN('apiBuat',body):RUN('apiOrder',new URLSearchParams(q[1]).get('id'));
@@ -158,6 +166,8 @@ function simpanAnak(){if(!anak.some(k=>k.nama.toLowerCase()===siswa.nama.toLower
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.kode){(otpS[t.dataset.kode]=otpS[t.dataset.kode]||{}).kode=t.value;return}if(t.dataset.s){if(t.dataset.s==='kelasPilih'){const k=parseKelas(t.value);siswa.kelas=k?k.kelas:'';siswa.rombel=k?k.rombel:''}if(t.dataset.s==='email')delete otpS.email;if(t.dataset.s==='wa')delete otpS.wa;siswa[t.dataset.s]=t.value;store.set('siswa',siswa)}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='bukti'){const f=t.files&&t.files[0];if(!f)return;try{buktiData=await kecilkan(f);msg=''}catch(err){buktiData='';msg=err.message}const y=scrollY;render();scrollTo(0,msg?0:y);return}if(t.dataset.op){const[a,b]=t.dataset.op.split('.');cart[a][b]=+t.value;store.set('cart',cart);const y=scrollY;render();scrollTo(0,y)}});
 document.addEventListener('click',async e=>{perbaruiSesi();const b=e.target.closest('button');if(!b)return;const d=b.dataset,y=scrollY;
+ {const L={'buat':'Membuat tagihan…','masuk-kirim':'Mengirim kode…','masuk-cek':'Memeriksa kode…','kirim-bukti':'Mengirim bukti…'};
+  if(d.kirim)proses(b,'Mengirim kode…');else if(d.cek)proses(b,'Memeriksa…');else if(L[d.act])proses(b,L[d.act]);else if(d.act==='batal'&&konfBatal===order.id)proses(b,'Membatalkan…')}
  try{
  if(d.go)return go(d.go);
  if(d.hari){hari=d.hari;return render()}

@@ -12,8 +12,11 @@ button{font:inherit;border:1px solid var(--line);background:var(--card);color:va
 label{display:block;font-size:13px;margin:10px 0 4px}input,textarea{font:inherit;width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
 .note{background:var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}.chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--warn)}.chip.lunas{background:var(--soft);color:var(--g)}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;padding:7px;border-bottom:1px solid var(--line);vertical-align:top}.two{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+#bar{position:fixed;top:0;left:0;right:0;height:4px;z-index:99;background:linear-gradient(90deg,transparent,#12823f,#e8730f,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:gerak 1s linear infinite;opacity:0;pointer-events:none;transition:opacity .15s}#bar.on{opacity:1}@keyframes gerak{from{background-position:-50% 0}to{background-position:150% 0}}
+#pill{width:max-content;max-width:90vw;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#182033;color:#fff;border-radius:99px;padding:9px 18px;font-size:14px;z-index:99;box-shadow:0 4px 18px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s}#pill.on{opacity:1}
+button.proses{opacity:.7;cursor:progress}
 </style></head><body>
-<header><h1>🔒 Admin · Ekskul SD Binekas</h1></header><main id="app">Memuat…</main>
+<header><h1>🔒 Admin · Ekskul SD Binekas</h1></header><main id="app"><div class="card" style="text-align:center">⏳ Memuat…</div></main>
 <script src="config.js"></script>
 <script src="katalog.js"></script>
 <script src="ekspor.js"></script>
@@ -24,10 +27,15 @@ const tgl=d=>d?new Date(d).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:
 const mem={};const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(mem[k]??d)}catch(e){return mem[k]??d}},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const label={menunggu:'Menunggu bayar',verifikasi:'Perlu dicek',lunas:'Lunas',batal:'Gagal / kedaluwarsa'};
 let LIVE=false,pin='',orders=[],setting=SETTING_AWAL,test=0,msg='',konfirm='',masuk=false,terkunci=false,lihat=null,tolakId='',alasan='',eksporBusy=false;
-const RUN=(fn,...a)=>{
+const RUN0=(fn,...a)=>{
  if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(new Error(String((e&&e.message)||e).replace(/^Error:\s*/,'')))) [fn](...a));
  const U=window.API_URL;if(!U)return Promise.reject(new Error('offline'));
  return fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})}).then(r=>r.json(),()=>{throw new Error('Koneksi gagal. Periksa internet lalu coba lagi.')}).then(j=>{if(!j.ok)throw new Error(j.error||'Terjadi kesalahan');return j.data})};
+let _sibuk=0,_tm=0;const _el=i=>document.getElementById(i)||document.body.appendChild(Object.assign(document.createElement('div'),{id:i}));
+function sibuk(d,teks){_sibuk=Math.max(0,_sibuk+d);const on=_sibuk>0;_el('bar').classList.toggle('on',on);clearTimeout(_tm);const p=_el('pill');
+ if(on){p.textContent=teks||'⏳ Sedang memproses, mohon tunggu…';_tm=setTimeout(()=>p.classList.add('on'),350)}else p.classList.remove('on')}
+const RUN=(fn,...a)=>{sibuk(1);return RUN0(fn,...a).finally(()=>sibuk(-1))};
+function proses(b,teks){b.disabled=true;b.classList.add('proses');b.dataset.asal=b.textContent;b.textContent='⏳ '+teks}
 async function api(path,body){const p=path.split('?')[0];
  if(p==='api/info')return RUN('apiInfo');
  if(p==='api/admin/data')return RUN('apiAdminData',pin);
@@ -54,6 +62,7 @@ function render(){
  <div class="card"><h2>Ekspor laporan</h2><p class="mut">Berisi data siswa, ekskul yang dipilih, status lunas / belum, dan foto bukti transfer. Jika bukti banyak, proses beberapa saat.</p><p><button class="pri" data-act="xlsx" ${eksporBusy?'disabled':''}>⬇ Unduh Excel (.xlsx)</button> <button class="pri" data-act="pdf" ${eksporBusy?'disabled':''}>⬇ Unduh PDF</button> <button data-act="csv">CSV (tanpa gambar)</button></p><textarea id="csv" rows="5" hidden></textarea></div>`;
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,y=scrollY;
+ if(d.act==='login')proses(b,'Masuk…');else if(d.act==='simpan')proses(b,'Menyimpan…');else if(d.act==='tolak-kirim')proses(b,'Mengirim…');else if(d.ver)proses(b,'Memproses…');else if(d.del&&konfirm===d.del)proses(b,'Menghapus…');else if(d.bukti)proses(b,'Memuat bukti…');
  try{
  if(d.act==='login'&&terkunci){msg='Server belum tersambung, jadi belum ada yang bisa dibuka.';render();return}
  if(d.act==='login'){pin=$('#em').value.trim().toLowerCase()+'\n'+$('#pin').value;await muat();msg=''}
