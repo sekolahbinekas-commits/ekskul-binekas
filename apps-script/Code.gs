@@ -37,7 +37,7 @@ function simpanOrder_(o){const t=tOrder_(),b=baris_(t,o.id);if(b)t.getRange(b,1,
 function hapusOrder_(id){const t=tOrder_(),b=baris_(t,id);if(!b)throw new Error('Data tidak ditemukan');t.deleteRow(b)}
 function upsertProfil_(s){
   const t=tab_('Profil',['email','wa','orang tua','anak (json)'],[2]),e=normEmail(s.email),w=normWa(s.wa),n=t.getLastRow();
-  const v=n>1?t.getRange(2,1,n-1,4).getValues():[];let i=v.findIndex(r=>r[0]===e||normWa(r[1])===w);
+  const v=n>1?t.getRange(2,1,n-1,4).getValues():[];let i=v.findIndex(r=>r[0]===e);
   const p=i>=0?{email:e,wa:w,ortu:s.ortu,anak:JSON.parse(v[i][3]||'[]')}:{email:e,wa:w,ortu:s.ortu,anak:[]};
   const a={nama:s.nama,kelas:s.kelas,rombel:s.rombel,gender:s.gender};
   if(!p.anak.some(x=>x.nama.toLowerCase()===a.nama.toLowerCase()&&x.kelas===a.kelas&&x.rombel===a.rombel))p.anak.push(a);
@@ -189,7 +189,7 @@ function apiMasukCek(b){
 function apiSaya(sesi){
   const p=String(sesi||'').split('|');if(p[0]!=='email'||!tandaSah_('email:'+p[1],p[2]))throw new Error('Sesi berakhir, masuk lagi');
   const pr=cariProfilEmail_(p[1]);if(!pr)throw new Error('Sesi berakhir, masuk lagi');
-  const orders=lock_(()=>semua_().filter(o=>normEmail(o.siswa.email)===pr.email||normWa(o.siswa.wa)===normWa(pr.wa)).map(o=>{if(segarkan_(o))simpanOrder_(o);return pub_(o)}));
+  const orders=lock_(()=>semua_().filter(o=>normEmail(o.siswa.email)===pr.email).map(o=>{if(segarkan_(o))simpanOrder_(o);return pub_(o)}));
   return {profil:{ortu:pr.ortu,email:pr.email,wa:pr.wa,anak:pr.anak},orders:orders};
 }
 

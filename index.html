@@ -170,7 +170,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   return render()}
  if(a==='masuk-ulang'){masukS={};return render()}
  if(a==='masuk-cek'){const kode=$('#mkode').value.trim(),t=masukS.tujuan,kanal=t.includes('@')?'email':'wa';
-  if(LIVE){const r=await api('api/masuk/cek',{tujuan:t,kode});const j=await RUN('apiSaya',r.kanal+'|'+r.tujuan+'|'+r.token);akun={...j.profil,orders:j.orders};otpS[r.kanal]={token:r.token};anak=j.profil.anak;store.set('anak',anak)}
+  if(LIVE){const r=await api('api/masuk/cek',{tujuan:t,kode});const j=await RUN('apiSaya',r.kanal+'|'+r.tujuan+'|'+r.token);akun={...j.profil,orders:j.orders};otpS[r.kanal]={token:r.token};anak=j.profil.anak;store.set('anak',anak);Object.assign(siswa,{ortu:j.profil.ortu||siswa.ortu,email:j.profil.email||siswa.email,wa:j.profil.wa||siswa.wa});store.set('siswa',siswa)}
   else{if(kode!==masukS.ans)throw new Error('Kode salah');const e=t.includes('@')?normEmail(t):normWa(t);akun={ortu:siswa.ortu,email:siswa.email,wa:siswa.wa,anak,orders:orders.filter(o=>normEmail(o.siswa.email)===normEmail(siswa.email)||normWa(o.siswa.wa)===normWa(siswa.wa))};otpS[kanal]={token:'sim'}}
   masukS={};msg='';return go('akun')}
  if(a==='anak-baru'){siswa={ortu:akun.ortu,email:akun.email,wa:akun.wa};cart={};store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
@@ -181,7 +181,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
    if(akun)akun.orders=akun.orders.map(o=>o.id===order.id?order:o);buktiData='';msg=''}finally{kirimBusy=false}return render()}
  if(a==='cek'){b.disabled=true;b.textContent='Memeriksa…';if(LIVE){order=await api('api/order?id='+order.id);if(akun)akun.orders=akun.orders.map(o=>o.id===order.id?order:o)}const jam=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});cekInfo=order.status==='lunas'?'':'Diperiksa pukul '+jam+': masih menunggu verifikasi admin.';return render()}
  if(a==='cari'){order=await api('api/order?id='+encodeURIComponent($('#cari').value.trim()));return go('bayar')}
- }catch(err){msg=err.message;render();scrollTo(0,0)}
+ }catch(err){msg=err.message;if(/Verifikasi email/.test(err.message)){delete otpS.email;msg='Verifikasi email sudah berakhir. Kirim kode lagi lalu coba buat tagihan.'}render();scrollTo(0,0)}
 });
 init();
 </script></body></html>
