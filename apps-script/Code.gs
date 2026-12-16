@@ -47,6 +47,7 @@ function upsertProfil_(s){
 function cariProfilEmail_(e){const t=tab_('Profil',['email','wa','orang tua','anak (json)'],[2]),n=t.getLastRow();if(n<2)return null;const r=t.getRange(2,1,n-1,4).getValues().find(x=>x[0]===e);return r?{email:r[0],wa:String(r[1]),ortu:r[2],anak:JSON.parse(r[3]||'[]')}:null}
 
 // ---------- Verifikasi kode lewat email
+const MASA_SESI_=3*36e5; // sesi orang tua 3 jam sejak aktivitas terakhir (halaman memperbarui tiap dipakai)
 function tanda_(k,exp){return exp+'.'+hmac_('ok:'+k+':'+exp)}
 function tandaSah_(k,t){const p=String(t||'').split('.');return Number(p[0])>Date.now()&&p[1]&&same_(tanda_(k,p[0]),t)}
 function otpKirim_(b){
@@ -69,7 +70,7 @@ function otpCek_(b){
   if(!o)throw new Error('Kode kedaluwarsa. Minta kode baru.');
   o.coba++;if(o.coba>5){c.remove(k);throw new Error('Terlalu banyak percobaan. Minta kode baru.')}
   if(!same_(hmac_(k+':'+String(b.kode||'').trim()),o.hash)){c.put(k,JSON.stringify(o),600);throw new Error('Kode salah')}
-  c.remove(k);return {token:tanda_('email:'+tujuan,Date.now()+36e5)};
+  c.remove(k);return {token:tanda_('email:'+tujuan,Date.now()+MASA_SESI_)};
 }
 
 
@@ -86,7 +87,7 @@ function kodeUnik_(){ // 3 digit yang belum dipakai tagihan lain yang masih akti
   for(let i=101;i<=999;i++)if(!pakai.has(i))pool.push(i);
   const a=pool.length?pool:[101,999];return a[Math.floor(Math.random()*a.length)];
 }
-const API_BOLEH_=['apiInfo','apiOtpKirim','apiOtpCek','apiOrder','apiBuat','apiBukti','apiBatal','apiMasukKirim','apiMasukCek','apiSaya','apiAdminData','apiAdminStatus','apiAdminBukti','apiAdminHapus','apiAdminSetting','apiAdminCek'];
+const API_BOLEH_=['apiInfo','apiOtpKirim','apiOtpCek','apiOrder','apiBuat','apiBukti','apiBatal','apiPerbarui','apiMasukKirim','apiMasukCek','apiSaya','apiAdminData','apiAdminStatus','apiAdminBukti','apiAdminHapus','apiAdminSetting','apiAdminCek'];
 const json_=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 function doPost(e){
   let n;try{n=JSON.parse(e.postData.contents)}catch(err){return ContentService.createTextOutput('OK')}
@@ -186,6 +187,10 @@ function apiBatal(sesi,id){ // orang tua membatalkan tagihannya sendiri (belum l
     if(o.status==='batal')return o;
     o.status='batal';o.dibatalkan='orangtua';simpanOrder_(o);return o;
   }));
+}
+function apiPerbarui(sesi){ // perpanjang sesi selama orang tua masih membuka halaman
+  const p=String(sesi||'').split('|');if(p[0]!=='email'||!tandaSah_('email:'+p[1],p[2]))throw new Error('Sesi berakhir, masuk lagi');
+  return {token:tanda_('email:'+p[1],Date.now()+MASA_SESI_)};
 }
 function apiMasukKirim(b){
   const t=String((b||{}).tujuan||'').trim();if(t.indexOf('@')<0)throw new Error('Masukkan alamat email yang dipakai saat mendaftar');
