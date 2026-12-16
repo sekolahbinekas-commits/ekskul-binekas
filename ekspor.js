@@ -1,5 +1,6 @@
 // Ekspor Excel & PDF untuk halaman admin. Library dimuat saat tombol ditekan (folder lib/).
-const STATUS_TEKS={lunas:'LUNAS',menunggu:'BELUM BAYAR',verifikasi:'SUDAH TRANSFER - MENUNGGU CEK ADMIN',batal:'KEDALUWARSA / BATAL'};
+const STATUS_TEKS={lunas:'LUNAS',menunggu:'BELUM BAYAR',verifikasi:'SUDAH TRANSFER - MENUNGGU CEK ADMIN',batal:'KEDALUWARSA'};
+const stt=o=>o.status==='batal'&&o.dibatalkan?'DIBATALKAN'+(o.dibatalkan==='orangtua'?' (OLEH ORANG TUA)':' (OLEH ADMIN)'):(STATUS_TEKS[o.status]||o.status);
 const muatSkrip=src=>new Promise((ok,no)=>{if(document.querySelector('script[data-lib="'+src+'"]'))return ok();const s=document.createElement('script');s.src=src;s.dataset.lib=src;s.onload=ok;s.onerror=()=>no(new Error('Gagal memuat '+src));document.head.appendChild(s)});
 const wibTeks=d=>d?new Date(d).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}):'';
 const ukuranGambar=u=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.naturalWidth,h:i.naturalHeight});i.onerror=()=>ok({w:600,h:800});i.src=u});
@@ -13,7 +14,7 @@ function rekap(orders){
   const r={};orders.forEach(o=>new Set(ekskulDari(o)).forEach(n=>{const x=r[n]||(r[n]={nama:n,lunas:0,cek:0,belum:0,batal:0});if(o.status==='lunas')x.lunas++;else if(o.status==='verifikasi')x.cek++;else if(o.status==='menunggu')x.belum++;else x.batal++}));
   return Object.values(r).sort((a,b)=>a.nama.localeCompare(b.nama));
 }
-function baris(o){const s=o.siswa;return [o.id,wibTeks(o.dibuat),s.nama,s.kelas,s.rombel,s.gender,s.ortu,s.wa,s.email||'',ekskulDari(o).join(', '),rincianDari(o),o.total,o.kode||0,o.bayar||o.total,STATUS_TEKS[o.status]||o.status,o.bukti?'Ada ('+wibTeks(o.bukti.waktu)+')':'Belum ada',o.tolak||'',wibTeks(o.kedaluwarsa)]}
+function baris(o){const s=o.siswa;return [o.id,wibTeks(o.dibuat),s.nama,s.kelas,s.rombel,s.gender,s.ortu,s.wa,s.email||'',ekskulDari(o).join(', '),rincianDari(o),o.total,o.kode||0,o.bayar||o.total,stt(o),o.bukti?'Ada ('+wibTeks(o.bukti.waktu)+')':'Belum ada',o.tolak||'',wibTeks(o.kedaluwarsa)]}
 const KOLOM=['No. pendaftaran','Tanggal daftar','Nama siswa','Kelas','Nama kelas','Jenis kelamin','Orang tua','WhatsApp','Email','Ekskul','Rincian & biaya','Subtotal (Rp)','Kode unik (Rp)','Total transfer (Rp)','Status pembayaran','Bukti transfer','Catatan penolakan','Batas bayar'];
 
 async function unduhExcel(orders,bukti,info){
@@ -29,15 +30,15 @@ async function unduhExcel(orders,bukti,info){
  ws.autoFilter={from:'A1',to:{row:1,column:KOLOM.length}};
  const lunas=orders.filter(o=>o.status==='lunas');
  const w2=wb.addWorksheet('Ringkasan');w2.columns=[{width:34},{width:20}];
- [['Laporan pendaftaran ekskul SD Binekas',''],['Periode',info.periode||''],['Dibuat',wibTeks(new Date())],['',''],['Total pendaftaran',orders.length],['Lunas',lunas.length],['Sudah transfer, menunggu cek admin',orders.filter(o=>o.status==='verifikasi').length],['Belum bayar',orders.filter(o=>o.status==='menunggu').length],['Kedaluwarsa / batal',orders.filter(o=>o.status==='batal').length],['Dana lunas (Rp)',lunas.reduce((n,o)=>n+(o.bayar||o.total),0)],['Dana menunggu dicek (Rp)',orders.filter(o=>o.status==='verifikasi').reduce((n,o)=>n+(o.bayar||o.total),0)]].forEach(r=>w2.addRow(r));
+ [['Laporan pendaftaran ekskul SD Binekas',''],['Periode',info.periode||''],['Dibuat',wibTeks(new Date())],['',''],['Total pendaftaran',orders.length],['Lunas',lunas.length],['Sudah transfer, menunggu cek admin',orders.filter(o=>o.status==='verifikasi').length],['Belum bayar',orders.filter(o=>o.status==='menunggu').length],['Dibatalkan / kedaluwarsa',orders.filter(o=>o.status==='batal').length],['Dana lunas (Rp)',lunas.reduce((n,o)=>n+(o.bayar||o.total),0)],['Dana menunggu dicek (Rp)',orders.filter(o=>o.status==='verifikasi').reduce((n,o)=>n+(o.bayar||o.total),0)]].forEach(r=>w2.addRow(r));
  w2.getRow(1).font={bold:true,size:14};[10,11].forEach(n=>w2.getCell('B'+n).numFmt='#,##0');
- const w3=wb.addWorksheet('Rekap per ekskul');w3.columns=[{header:'Ekskul',width:34},{header:'Lunas',width:10},{header:'Menunggu cek',width:14},{header:'Belum bayar',width:13},{header:'Batal',width:9},{header:'Total aktif',width:12}];
+ const w3=wb.addWorksheet('Rekap per ekskul');w3.columns=[{header:'Ekskul',width:34},{header:'Lunas',width:10},{header:'Menunggu cek',width:14},{header:'Belum bayar',width:13},{header:'Batal / kedaluwarsa',width:9},{header:'Total aktif',width:12}];
  rekap(orders).forEach(x=>w3.addRow([x.nama,x.lunas,x.cek,x.belum,x.batal,x.lunas+x.cek+x.belum]));
  w3.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};w3.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E3A6E'}};
  const w4=wb.addWorksheet('Bukti transfer');w4.columns=[{width:24},{width:22},{width:20},{width:34},{width:70}];
  w4.addRow(['No. pendaftaran','Nama siswa','Total transfer (Rp)','Status','Foto bukti transfer']).font={bold:true};
  let r=2;
- for(const o of orders){if(!o.bukti)continue;const d=bukti[o.id];const row=w4.addRow([o.id,o.siswa.nama,o.bayar||o.total,STATUS_TEKS[o.status]||o.status,d?'':'(gambar tidak dapat dimuat)']);row.getCell(3).numFmt='#,##0';row.alignment={vertical:'top'};
+ for(const o of orders){if(!o.bukti)continue;const d=bukti[o.id];const row=w4.addRow([o.id,o.siswa.nama,o.bayar||o.total,stt(o),d?'':'(gambar tidak dapat dimuat)']);row.getCell(3).numFmt='#,##0';row.alignment={vertical:'top'};
   if(d){const sz=await perkecil(d.gambar),W=360,H=Math.round(W*sz.h/sz.w);const id=wb.addImage({base64:sz.gambar,extension:'jpeg'});w4.addImage(id,{tl:{col:4,row:r-1},ext:{width:W,height:H}});row.height=Math.max(20,H*.75+6)}
   r++}
  const buf=await wb.xlsx.writeBuffer();simpanBerkas(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),namaBerkas('Pendaftaran','xlsx'));
@@ -52,16 +53,16 @@ async function unduhPdf(orders,bukti,info){
  doc.text('Total '+orders.length+' pendaftaran  |  Lunas '+lunas.length+'  |  Menunggu cek '+orders.filter(o=>o.status==='verifikasi').length+'  |  Belum bayar '+orders.filter(o=>o.status==='menunggu').length+'  |  Batal '+orders.filter(o=>o.status==='batal').length+'  |  Dana lunas Rp'+nomFmt(lunas.reduce((n,o)=>n+(o.bayar||o.total),0)),40,76);
  const warna={lunas:[18,130,63],menunggu:[192,57,43],verifikasi:[29,79,168],batal:[130,130,130]};
  doc.autoTable({startY:90,head:[['No. pendaftaran','Siswa','Kelas','Orang tua / kontak','Ekskul yang dipilih','Total transfer','Status','Bukti']],
-  body:orders.map(o=>[o.id,o.siswa.nama,o.siswa.kelas+' '+o.siswa.rombel,o.siswa.ortu+'\n'+o.siswa.wa+'\n'+(o.siswa.email||''),ekskulDari(o).join('\n'),'Rp'+nomFmt(o.bayar||o.total),STATUS_TEKS[o.status]||o.status,o.bukti?'Ada':'Belum']),
+  body:orders.map(o=>[o.id,o.siswa.nama,o.siswa.kelas+' '+o.siswa.rombel,o.siswa.ortu+'\n'+o.siswa.wa+'\n'+(o.siswa.email||''),ekskulDari(o).join('\n'),'Rp'+nomFmt(o.bayar||o.total),stt(o),o.bukti?'Ada':'Belum']),
   styles:{fontSize:8,cellPadding:3,valign:'top'},headStyles:{fillColor:[30,58,110]},columnStyles:{0:{cellWidth:92},6:{cellWidth:82,fontStyle:'bold'},5:{cellWidth:62}},
   didParseCell:d=>{if(d.section==='body'&&d.column.index===6){const o=orders[d.row.index];d.cell.styles.textColor=warna[o.status]||0}},
   didDrawPage:()=>{doc.setFontSize(8);doc.setTextColor(120);doc.text('Hal. '+doc.internal.getNumberOfPages(),W-60,Hh-20);doc.setTextColor(0)}});
  const rk=rekap(orders);
  doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Rekap per ekskul',40,44);
- doc.autoTable({startY:56,head:[['Ekskul','Lunas','Menunggu cek','Belum bayar','Batal','Total aktif']],body:rk.map(x=>[x.nama,x.lunas,x.cek,x.belum,x.batal,x.lunas+x.cek+x.belum]),styles:{fontSize:9},headStyles:{fillColor:[30,58,110]}});
+ doc.autoTable({startY:56,head:[['Ekskul','Lunas','Menunggu cek','Belum bayar','Batal / kedaluwarsa','Total aktif']],body:rk.map(x=>[x.nama,x.lunas,x.cek,x.belum,x.batal,x.lunas+x.cek+x.belum]),styles:{fontSize:9},headStyles:{fillColor:[30,58,110]}});
  for(const o of orders){if(!o.bukti)continue;const d=bukti[o.id];doc.addPage();
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Bukti transfer · '+o.siswa.nama+' (Kelas '+o.siswa.kelas+' '+o.siswa.rombel+')',40,40);
-  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(o.id+'  |  Total transfer Rp'+nomFmt(o.bayar||o.total)+'  |  Status: '+(STATUS_TEKS[o.status]||o.status),40,56);doc.text('Ekskul: '+ekskulDari(o).join(', '),40,70);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(o.id+'  |  Total transfer Rp'+nomFmt(o.bayar||o.total)+'  |  Status: '+stt(o),40,56);doc.text('Ekskul: '+ekskulDari(o).join(', '),40,70);
   if(d){const sz=await perkecil(d.gambar),maxW=W-80,maxH=Hh-110,k=Math.min(maxW/sz.w,maxH/sz.h,1);doc.addImage(sz.gambar,'JPEG',40,84,sz.w*k,sz.h*k)}else doc.text('(gambar tidak dapat dimuat)',40,100)}
  simpanBerkas(doc.output('blob'),namaBerkas('Pendaftaran','pdf'));
 }

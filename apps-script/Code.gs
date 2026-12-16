@@ -222,7 +222,7 @@ function apiAdminStatus(pin,b){ // status: lunas (terima), menunggu (tolak bukti
   admin_(pin);b=b||{};
   const r=lock_(()=>{
     const o=semua_().find(x=>x.id===b.id);if(!o||['lunas','batal','menunggu'].indexOf(b.status)<0)throw new Error('Data tidak valid');
-    const lama=o.status;o.status=b.status;
+    const lama=o.status;o.status=b.status;if(b.status==='batal')o.dibatalkan='admin';else delete o.dibatalkan;
     if(b.status==='menunggu'){o.tolak=clip_(b.alasan)||'Nominal atau bukti tidak sesuai.';o.kedaluwarsa=batasBayar(setting_(),new Date()).toISOString()}else delete o.tolak;
     simpanOrder_(o);return {o:o,lama:lama};
   });

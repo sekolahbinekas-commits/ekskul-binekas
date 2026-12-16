@@ -85,7 +85,7 @@ function render(){
  $('#sub').textContent=setting.periode+(setting.buka&&setting.batas?' · Pendaftaran '+new Date(setting.buka).toLocaleDateString('id-ID',{day:'numeric',month:'long'})+' – '+new Date(setting.batas).toLocaleDateString('id-ID',{dateStyle:'long'}):'');
  const idx={siswa:0,pilih:1,ringkas:2,bayar:2,masuk:0,akun:0}[view];
  $('#steps').innerHTML=(view==='masuk'||view==='akun')?'':['1 Data siswa','2 Pilih ekskul','3 Pembayaran'].map((t,i)=>`<div class="${i===idx?'on':i<idx?'done':''}">${t}</div>`).join('');
- $('#masukbar').innerHTML=['masuk','akun','bayar'].includes(view)?'':(akun?'<button data-go="akun">👤 Akun saya · semua tagihan</button>':'<button data-go="masuk">👤 Sudah pernah daftar? Masuk / lihat semua tagihan</button>');
+ $('#masukbar').innerHTML=(akun?(['masuk','akun','bayar'].includes(view)?'':'<button data-go="akun">👤 Akun saya · semua tagihan</button> ')+'<button data-act="keluar">🚪 Keluar</button>':(['masuk','akun','bayar'].includes(view)?'':'<button data-go="masuk">👤 Sudah pernah daftar? Masuk / lihat semua tagihan</button>'));
  const per=periode();
  const top=(LIVE?'':'<div class="note"><b>Mode simulasi.</b> Tidak ada uang yang berpindah, dan data hanya tersimpan di perangkat ini.</div>')
   +(TEST?`<div class="note"><b>MODE UJI.</b> Semua tagihan hanya ${rp(TEST)} dan uangnya sungguhan.</div>`:'')
@@ -124,7 +124,8 @@ function vRingkas(){
  <p><button class="pri" data-act="buat" style="width:100%" ${periode()==='buka'?'':'disabled'}>Buat tagihan</button></p><button data-go="pilih">← Ubah pilihan ekskul</button></div>`;
 }
 const vOtp=(k,nama,tujuan)=>{const o=otpS[k]||{};return o.token?`<div class="row"><span>${nama}: ${esc(tujuan)}</span><span class="chip lunas">✓ Terverifikasi</span></div>`:`<div style="margin:8px 0"><div class="row" style="border:0"><span>${nama}: <b>${esc(tujuan)}</b></span><button data-kirim="${k}">${o.kirim?'Kirim ulang kode':'Kirim kode'}</button></div>${o.kirim?`<div style="display:flex;gap:8px"><input data-kode="${k}" inputmode="numeric" maxlength="6" placeholder="Kode 6 angka" value="${esc(o.kode||'')}"><button class="pri" data-cek="${k}">Verifikasi</button></div>${o.demo?`<div class="mut">Simulasi: kode Anda <b>${o.demo}</b></div>`:''}`:''}</div>`};
-const label={menunggu:'Menunggu pembayaran',verifikasi:'Menunggu verifikasi admin',lunas:'Lunas',batal:'Gagal / kedaluwarsa'};
+const label={menunggu:'Menunggu pembayaran',verifikasi:'Menunggu verifikasi admin',lunas:'Lunas',batal:'Kedaluwarsa'};
+const lbl=o=>o.status==='batal'&&o.dibatalkan?'Dibatalkan':label[o.status];
 const nom=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 const salinBtn=(v,t)=>`<button class="salin" data-salin="${esc(v)}">${t||'Salin'}</button>`;
 function vBayar(){
@@ -132,13 +133,13 @@ function vBayar(){
  const rk=setting.rekening||{},ada=rk.bank&&rk.nomor,nominal=o.bayar||o.total;
  let p='';
  if(o.status==='lunas')p=`<div class="note ok"><b>✅ Pembayaran diterima.</b> Pendaftaran selesai. Konfirmasi sudah dikirim ke email ${esc(o.siswa.email||'')}. Simpan nomor pendaftaran ini.</div>`;
- else if(o.status==='batal')p='<div class="note">Tagihan ini sudah dibatalkan atau kedaluwarsa. Silakan daftar ulang.</div><button class="pri" data-act="baru">Daftar ulang</button>';
+ else if(o.status==='batal')p=`<div class="note">${o.dibatalkan?'Tagihan ini sudah dibatalkan.':'Tagihan ini sudah kedaluwarsa (lewat batas bayar).'} Silakan daftar ulang jika masih ingin mendaftar.</div><button class="pri" data-act="baru">Daftar ulang</button>`;
  else if(o.status==='verifikasi')p=`<div class="note ok"><b>Bukti transfer sudah dikirim.</b> Admin sedang memeriksa. Setelah disetujui, konfirmasi dikirim ke email ${esc(o.siswa.email||'')}.</div><p><button data-act="cek">Perbarui status</button></p>${cekInfo?`<div class="mut">${esc(cekInfo)}</div>`:''}<p class="mut">Salah kirim bukti? Unggah ulang di bawah, bukti lama diganti.</p>${vUnggah(o)}`;
  else p=`<div class="note">Transfer sebelum <b>${tgl(o.kedaluwarsa)}</b>. Lewat dari itu tagihan hangus.</div>${o.tolak?`<div class="note" style="background:#fde8e6"><b>Bukti sebelumnya belum diterima:</b> ${esc(o.tolak)}</div>`:''}
  <div class="card" style="background:var(--bg)"><div class="mut">1. Transfer tepat sejumlah</div><div class="big" style="color:var(--g)">Rp${nom(nominal)}</div><p class="mut" style="margin:4px 0 8px">Tiga angka terakhir (<b>${String(o.kode||'').padStart(3,'0')}</b>) adalah kode unik supaya pembayaran Anda mudah dikenali. Mohon jangan dibulatkan.</p>${salinBtn(nominal,'Salin nominal')}
  <div class="mut" style="margin-top:14px">ke rekening</div>${ada?`<div class="row"><span>Bank</span><b>${esc(rk.bank)}</b></div><div class="row"><span>No. rekening</span><b>${esc(rk.nomor)}</b></div><div class="row"><span>Atas nama</span><b>${esc(rk.nama||'-')}</b></div><p>${salinBtn(String(rk.nomor).replace(/\D/g,''),'Salin no. rekening')}</p>`:'<div class="note">Nomor rekening belum diatur oleh sekolah. Hubungi admin sekolah.</div>'}</div>
  <div class="card"><div class="mut">2. Setelah transfer, unggah bukti transfer</div>${vUnggah(o)}</div>`;
- return `<h2>Tagihan</h2><div class="card"><div class="mut">No. pendaftaran</div><div class="big">${esc(o.id)}</div><span class="chip ${o.status}">${label[o.status]}</span>
+ return `<h2>Tagihan</h2><div class="card"><div class="mut">No. pendaftaran</div><div class="big">${esc(o.id)}</div><span class="chip ${o.status}">${lbl(o)}</span>
  <p><b>${esc(o.siswa.nama)}</b> · Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)}</p>${o.items.map(i=>`<div class="row"><span>${esc(i.nama)}${i.jadwal?'<br><small class="mut">'+esc(i.jadwal)+'</small>':''}</span><span>${rp(i.harga)}</span></div>`).join('')}<div class="row"><span>Subtotal</span><span>${rp(o.total)}</span></div>${o.kode?`<div class="row"><span>Kode unik</span><span>${rp(o.kode)}</span></div>`:''}<div class="row"><b>Total transfer</b><span class="harga">${rp(nominal)}</span></div></div><div class="card">${p}</div>${o.status==='menunggu'||o.status==='verifikasi'?`<div class="card"><b>Ada yang salah?</b><p class="mut">Batalkan tagihan ini, lalu daftar ulang dengan pilihan yang benar. Tagihan yang dibatalkan tidak bisa dipulihkan, dan kuota ekskul dilepas.</p><button class="bahaya" data-act="batal">${konfBatal===o.id?'Yakin batalkan tagihan ini?':'Batalkan tagihan'}</button>${konfBatal===o.id?' <button data-act="batal-tidak">Tidak jadi</button>':''}</div>`:''}<button data-act="baru">Daftar siswa lain</button>${akun?' <button data-go="akun">Semua tagihan saya</button>':''}`;
 }
 const vUnggah=o=>`<input type="file" id="bukti" accept="image/*" style="margin:8px 0">${buktiData?`<div><img src="${buktiData}" alt="Pratinjau bukti transfer" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line)"></div>`:'<p class="mut">Pilih foto atau tangkapan layar bukti transfer (JPG/PNG).</p>'}<p><button class="pri" data-act="kirim-bukti" style="width:100%" ${buktiData&&!kirimBusy?'':'disabled'}>${kirimBusy?'Mengirim…':'Saya sudah bayar, kirim bukti transfer'}</button></p>`;
@@ -151,7 +152,7 @@ function kecilkan(file){return new Promise((ok,gagal)=>{
    let q=.8,d=c.toDataURL('image/jpeg',q);while(d.length>1.2e6&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}ok(d)};
   im.src=fr.result};fr.readAsDataURL(file)})}
 function vMasuk(){
- const m=masukS;return `<h2>Masuk / cek pendaftaran</h2><div class="card"><p class="mut">${waVer?'Masukkan email atau nomor WhatsApp':'Masukkan email'} yang dipakai saat mendaftar. Kami kirim kode 6 angka untuk memastikan itu Anda.</p><label>Email atau nomor WhatsApp</label><input id="mtujuan" value="${esc(m.tujuan)}" placeholder="nama@email.com atau 08xxxxxxxxxx" ${m.kirim?'readonly':''}>
+ const m=masukS;return `<h2>Masuk / cek pendaftaran</h2><div class="card"><p class="mut">Masukkan alamat email yang dipakai saat mendaftar. Kami kirim kode 6 angka untuk memastikan itu Anda.</p><label>Alamat email</label><input id="mtujuan" type="email" inputmode="email" autocomplete="email" value="${esc(m.tujuan)}" placeholder="nama@email.com" ${m.kirim?'readonly':''}>
  ${m.kirim?`<label>Kode 6 angka</label><input id="mkode" inputmode="numeric" maxlength="6">${m.demo?`<div class="mut">Simulasi: kode Anda <b>${m.demo}</b></div>`:''}<p><button class="pri" data-act="masuk-cek">Masuk</button> <button data-act="masuk-ulang">Ganti</button></p>`:'<p><button class="pri" data-act="masuk-kirim">Kirim kode</button></p>'}</div><button data-go="siswa">← Kembali</button>`;
 }
 function vAkun(){
@@ -159,7 +160,7 @@ function vAkun(){
  const mn=a.orders.filter(o=>o.status==='menunggu'),vf=a.orders.filter(o=>o.status==='verifikasi'),sisa=mn.reduce((t,o)=>t+(o.bayar||o.total),0),lunas=a.orders.filter(o=>o.status==='lunas');
  return `<h2>Halo, ${esc(a.ortu)}</h2><div class="card"><div class="mut">${esc(a.email||'')}</div><div class="row"><span>Pendaftaran</span><b>${a.orders.length}</b></div><div class="row"><span>Sudah lunas</span><b>${lunas.length}</b></div><div class="row"><span>Menunggu pembayaran</span><b>${mn.length}${mn.length?' · '+rp(sisa):''}</b></div>${vf.length?`<div class="row"><span>Menunggu verifikasi admin</span><b>${vf.length}</b></div>`:''}</div>
  <div class="card"><b>Daftarkan ekskul untuk:</b>${a.anak.map((k,i)=>`<div class="row"><span>${esc(k.nama)}<br><small class="mut">Kelas ${esc(k.kelas)} ${esc(k.rombel)}</small></span><button class="pri" data-anak="${i}">Pilih ekskul</button></div>`).join('')||'<p class="mut">Belum ada anak tersimpan.</p>'}<p><button data-act="anak-baru">+ Tambah anak</button></p></div>
- <h2>Semua tagihan</h2>${a.orders.slice().reverse().map(o=>`<div class="card"><div class="row"><b>${esc(o.siswa.nama)}</b><span class="chip ${o.status}">${label[o.status]}</span></div><div class="mut">Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)} · ${esc(o.id)}</div><div class="mut">${o.items.filter(i=>i.id===i.ekskul).map(i=>esc(i.nama)).join(', ')}</div><div class="row"><span>Total</span><b>${rp(o.bayar||o.total)}</b></div><p><button class="pri" data-buka="${esc(o.id)}">${o.status==='lunas'?'Lihat bukti':o.status==='batal'?'Lihat':o.status==='verifikasi'?'Lihat status':'Bayar / unggah bukti'}</button></p></div>`).join('')||'<div class="card mut">Belum ada pendaftaran.</div>'}
+ <h2>Semua tagihan</h2>${a.orders.slice().reverse().map(o=>`<div class="card"><div class="row"><b>${esc(o.siswa.nama)}</b><span class="chip ${o.status}">${lbl(o)}</span></div><div class="mut">Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)} · ${esc(o.id)}</div><div class="mut">${o.items.filter(i=>i.id===i.ekskul).map(i=>esc(i.nama)).join(', ')}</div><div class="row"><span>Total</span><b>${rp(o.bayar||o.total)}</b></div><p><button class="pri" data-buka="${esc(o.id)}">${o.status==='lunas'?'Lihat bukti':o.status==='batal'?'Lihat':o.status==='verifikasi'?'Lihat status':'Bayar / unggah bukti'}</button></p></div>`).join('')||'<div class="card mut">Belum ada pendaftaran.</div>'}
  <p style="margin-top:14px"><button data-act="keluar">Keluar dari akun</button></p>`;
 }
 function simpanAnak(){if(!anak.some(k=>k.nama.toLowerCase()===siswa.nama.toLowerCase()&&k.kelas==siswa.kelas&&k.rombel===siswa.rombel))anak.push({nama:siswa.nama,kelas:siswa.kelas,rombel:siswa.rombel,gender:siswa.gender});store.set('anak',anak)}
@@ -187,8 +188,8 @@ document.addEventListener('click',async e=>{perbaruiSesi();const b=e.target.clos
   if(LIVE)order=await api('api/order',{siswa,pilihan:pilihanList(),token:{email:otpS.email.token,wa:otpS.wa?.token}});
   else{const now=new Date();order={id:'EKS-SIM-'+Date.now().toString(36).toUpperCase(),dibuat:now.toISOString(),kedaluwarsa:batasBayar(setting,now).toISOString(),siswa:{...siswa},metode:'transfer',status:'menunggu',...h,kode:100+Math.floor(Math.random()*900),bayar:0};order.bayar=h.total+order.kode;;orders.push(order);store.set('orders',orders)}
   buktiData='';simpanAnak();cart={};store.set('cart',cart);if(LIVE&&otpS.email?.token){try{const j=await RUN('apiSaya','email|'+normEmail(siswa.email)+'|'+otpS.email.token);akun={...j.profil,orders:j.orders}}catch(_){}}return go('bayar')}
- if(a==='masuk-kirim'){const t=$('#mtujuan').value.trim();if(!t)throw new Error('Isi email atau nomor WhatsApp');const e=t.includes('@')?normEmail(t):normWa(t);
-  if(LIVE){await api('api/masuk/kirim',{tujuan:t});masukS={tujuan:t,kirim:true};msg='Jika terdaftar, kode sudah dikirim.'}
+ if(a==='masuk-kirim'){const t=$('#mtujuan').value.trim();if(!t.includes('@'))throw new Error('Masukkan alamat email yang dipakai saat mendaftar');const e=normEmail(t);
+  if(LIVE){await api('api/masuk/kirim',{tujuan:t});masukS={tujuan:normEmail(t),kirim:true};msg='Jika terdaftar, kode sudah dikirim.'}
   else{const ada=siswa.nama&&(e===normEmail(siswa.email)||e===normWa(siswa.wa));if(!ada)throw new Error('Data tidak ditemukan di perangkat ini (simulasi)');masukS={tujuan:t,kirim:true,demo:String(Math.floor(100000+Math.random()*900000))};masukS.ans=masukS.demo}
   return render()}
  if(a==='masuk-ulang'){masukS={};return render()}
@@ -204,7 +205,7 @@ document.addEventListener('click',async e=>{perbaruiSesi();const b=e.target.clos
  if(a==='batal'){if(konfBatal!==order.id){konfBatal=order.id;return render()}
   const tk=otpS.email&&otpS.email.token;if(LIVE&&!tk)throw new Error('Untuk membatalkan, masuk dulu lewat "Sudah pernah daftar?" di bagian atas, pakai email yang dipakai mendaftar.');
   b.disabled=true;if(LIVE)order=await api('api/batal',{sesi:'email|'+normEmail(order.siswa.email)+'|'+tk,id:order.id});else{order.status='batal';orders=orders.map(o=>o.id===order.id?order:o);store.set('orders',orders)}
-  konfBatal='';buktiData='';if(akun)akun.orders=akun.orders.map(o=>o.id===order.id?order:o);msg='Tagihan dibatalkan.';return render()}
+  konfBatal='';buktiData='';if(akun)akun.orders=akun.orders.map(o=>o.id===order.id?order:o);msg='Tagihan sudah dibatalkan.';return render()}
  if(a==='kirim-bukti'){if(!buktiData)throw new Error('Pilih foto bukti transfer dulu');kirimBusy=true;render();
   try{if(LIVE)order=await api('api/bukti',{id:order.id,gambar:buktiData});else{order.status='verifikasi';orders=orders.map(o=>o.id===order.id?order:o);store.set('orders',orders)}
    if(akun)akun.orders=akun.orders.map(o=>o.id===order.id?order:o);buktiData='';msg=''}finally{kirimBusy=false}return render()}
