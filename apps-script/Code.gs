@@ -145,15 +145,22 @@ function apiBuat(b){
     simpanOrder_(o);upsertProfil_(siswa);return pub_(o);
   });
 }
+
+function folderBukti_(){ // folder "Bukti Transfer Ekskul Binekas" di dalam folder "multimedia" (jika ada), kalau tidak ada di My Drive
+  const P=PropertiesService.getScriptProperties();let f=null,id=P.getProperty('BUKTI_FOLDER_ID');
+  if(id){try{f=DriveApp.getFolderById(id)}catch(e){f=null}}
+  if(f)return f;
+  let induk=null;['multimedia','Multimedia','MULTIMEDIA','Multi Media'].some(n=>{const it=DriveApp.getFoldersByName(n);if(it.hasNext()){induk=it.next();return true}return false});
+  f=induk?induk.createFolder('Bukti Transfer Ekskul Binekas'):DriveApp.createFolder('Bukti Transfer Ekskul Binekas');
+  P.setProperty('BUKTI_FOLDER_ID',f.getId());return f;
+}
 function simpanBukti_(o,gambar){
   const m=/^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+\/=]+)$/.exec(String(gambar||''));
   if(!m)throw new Error('Unggah foto bukti transfer (JPG atau PNG)');
   if(m[2].length>3.5e6)throw new Error('Foto terlalu besar. Coba foto ulang atau potong gambarnya.');
   const bytes=Utilities.base64Decode(m[2]);
   if(bytes.length<500)throw new Error('File bukan foto yang valid');
-  const P=PropertiesService.getScriptProperties();let f=null,id=P.getProperty('BUKTI_FOLDER_ID');
-  if(id){try{f=DriveApp.getFolderById(id)}catch(e){f=null}}
-  if(!f){f=DriveApp.createFolder('Bukti Transfer Ekskul Binekas');P.setProperty('BUKTI_FOLDER_ID',f.getId())}
+  const f=folderBukti_();
   const file=f.createFile(Utilities.newBlob(bytes,m[1],o.id+'-'+Date.now()+(m[1]==='image/png'?'.png':'.jpg')));
   if(o.bukti&&o.bukti.fileId){try{DriveApp.getFileById(o.bukti.fileId).setTrashed(true)}catch(e){}}
   o.bukti={fileId:file.getId(),waktu:new Date().toISOString()};
@@ -231,8 +238,7 @@ function setup(){
   const P=PropertiesService.getScriptProperties();
   if(!P.getProperty('TOKEN_SECRET'))P.setProperty('TOKEN_SECRET',Utilities.getUuid()+Utilities.getUuid());
   ss_();tOrder_();tab_('Profil',['email','wa','orang tua','anak (json)'],[2]);
-  let f;const id=P.getProperty('BUKTI_FOLDER_ID');try{f=id?DriveApp.getFolderById(id):null}catch(e){f=null}
-  if(!f){f=DriveApp.createFolder('Bukti Transfer Ekskul Binekas');P.setProperty('BUKTI_FOLDER_ID',f.getId())}
+  const f=folderBukti_();
   ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='cekPembayaranBerkala').forEach(t=>ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('cekPembayaranBerkala').timeBased().everyMinutes(5).create();
   const kurang=['ADMIN_PASSWORD','ADMIN_EMAILS'].filter(k=>!P.getProperty(k));
