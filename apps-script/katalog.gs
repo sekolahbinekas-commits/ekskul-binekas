@@ -32,10 +32,8 @@ E('lms','🎤','Little Muslim Speaker','Sabtu',900000,10,L('09.00-10.00','10.00-
 E('padel','🎾','Padel','Sabtu',950000,10,L('08.00-10.00','08.00-10.00','Lapangan Yogya Bojongsoang','Lapangan Cherryfield'),'Olahraga ganda (2 vs 2) untuk kebugaran, refleks, koordinasi, strategi, dan ketangkasan.')
 ];
 // Pendaftaran dibuka 22 Des 2026, ditutup 5 Jan 2027. Tagihan berlaku maksimal 14 hari dan tidak melewati batas tutup.
-const SETTING_AWAL={periode:'Semester 2',pertemuan:{},pertemuanDefault:12,buka:'2026-12-22',batas:'2027-01-05',hariBayar:14,kelas:['1 Gumujeng','1 Someah','2 Gentur','2 Rancage','3 Calakan','3 Rancingeus','3 Singer','4 Gumanti','4 Jatmika','4 Marahmay','5 Binangkit','5 Macakal','5 Rucita','6 Gumilang','6 Sonagar','6 Parigel']};
+const SETTING_AWAL={periode:'Semester 2',pertemuan:{},pertemuanDefault:12,rekening:{bank:'',nomor:'',nama:''},buka:'2026-12-22',batas:'2027-01-05',hariBayar:14,kelas:['1 Gumujeng','1 Someah','2 Gentur','2 Rancage','3 Calakan','3 Rancingeus','3 Singer','4 Gumanti','4 Jatmika','4 Marahmay','5 Binangkit','5 Macakal','5 Rucita','6 Gumilang','6 Sonagar','6 Parigel']};
 const METODE=[
- {id:'qris',nama:'QRIS',ket:'Scan dengan semua e-wallet dan mobile banking',midtrans:['other_qris']},
- {id:'va',nama:'Virtual Account',ket:'Transfer ke nomor VA bank (BCA, BNI, BRI, Mandiri, Permata, CIMB)',midtrans:['bca_va','bni_va','bri_va','echannel','permata_va','cimb_va']}
 ];
 const TZ='+07:00';
 const awalBuka=st=>st.buka?new Date(st.buka+'T00:00:00'+TZ):null;

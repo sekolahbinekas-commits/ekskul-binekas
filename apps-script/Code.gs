@@ -1,14 +1,10 @@
 /**
  * Backend pendaftaran ekskul SD Binekas (Google Apps Script).
- * Data di Google Sheets, kode verifikasi lewat email (MailApp), pembayaran QRIS dan Virtual Account lewat Midtrans.
+ * Data di Google Sheets, kode verifikasi lewat email (MailApp), pembayaran transfer manual:
+ * kode unik + unggah bukti transfer (disimpan di Google Drive) + persetujuan admin + email pemberitahuan.
  * Pengaturan rahasia ada di Project Settings > Script properties (lihat "Panduan Apps Script.md").
  */
-const SNAP_PROD='https://app.midtrans.com/snap/v1/transactions',SNAP_SBX='https://app.sandbox.midtrans.com/snap/v1/transactions';
-const API_PROD='https://api.midtrans.com',API_SBX='https://api.sandbox.midtrans.com';
 const prop_=k=>PropertiesService.getScriptProperties().getProperty(k)||'';
-const PROD_=()=>prop_('MIDTRANS_PRODUCTION')==='true';
-const TEST_=()=>Math.floor(Number(prop_('TEST_AMOUNT')||0))||0; // jika diisi, tagihan hanya sebesar ini (uji uang sungguhan)
-const authMid_=()=>'Basic '+Utilities.base64Encode(prop_('MIDTRANS_SERVER_KEY')+':');
 const lock_=fn=>{const l=LockService.getScriptLock();l.waitLock(25000);try{return fn()}finally{l.releaseLock()}};
 const hex_=b=>b.map(x=>('0'+(x&255).toString(16)).slice(-2)).join('');
 const hmac_=s=>hex_(Utilities.computeHmacSha256Signature(s,prop_('TOKEN_SECRET')));
@@ -76,27 +72,21 @@ function otpCek_(b){
   c.remove(k);return {token:tanda_('email:'+tujuan,Date.now()+36e5)};
 }
 
-// ---------- Pembayaran (Midtrans)
-function apply_(o,n){
-  if(Number(n.gross_amount)!==o.bayar)return false;
-  const t=n.transaction_status;
-  if(t==='settlement'||(t==='capture'&&n.fraud_status==='accept'))o.status='lunas';
-  else if(['deny','cancel','expire','failure'].indexOf(t)>=0&&o.status!=='lunas')o.status='batal';
-  else return false;
-  return true;
-}
-function cekStatus_(o){ // tanya langsung ke Midtrans; dipakai karena Apps Script tidak bisa menjawab webhook dengan 200
-  const r=UrlFetchApp.fetch((PROD_()?API_PROD:API_SBX)+'/v2/'+o.id+'/status',{headers:{Authorization:authMid_(),Accept:'application/json'},muteHttpExceptions:true});
-  if(r.getResponseCode()!==200)return false;
-  let j;try{j=JSON.parse(r.getContentText())}catch(e){return false}
-  return j.order_id===o.id&&apply_(o,j);
-}
+
+// ---------- Pembayaran: transfer manual
+const URUT_AKTIF_=['menunggu','verifikasi'];
 function kedaluwarsa_(o){return o.status==='menunggu'&&o.kedaluwarsa&&Date.now()>new Date(o.kedaluwarsa).getTime()}
-function segarkan_(o,cek){let b=false;if(o.status==='menunggu'){if(cek)b=cekStatus_(o);if(o.status==='menunggu'&&kedaluwarsa_(o)){o.status='batal';b=true}}return b}
-function cekPembayaranBerkala(){ // dipasang sebagai trigger tiap 5 menit
-  return lock_(()=>{let n=0;semua_().filter(o=>o.status==='menunggu').forEach(o=>{n++;if(segarkan_(o,true))simpanOrder_(o)});return n});
+function segarkan_(o){if(kedaluwarsa_(o)){o.status='batal';return true}return false}
+function cekPembayaranBerkala(){ // trigger tiap 5 menit: menutup tagihan yang lewat batas bayar
+  return lock_(()=>{let n=0;semua_().forEach(o=>{if(segarkan_(o)){n++;simpanOrder_(o)}});return n});
 }
-const API_BOLEH_=['apiInfo','apiOtpKirim','apiOtpCek','apiOrder','apiBuat','apiMasukKirim','apiMasukCek','apiSaya','apiAdminData','apiAdminStatus','apiAdminHapus','apiAdminSetting','apiAdminCek'];
+const pub_=o=>{const c=JSON.parse(JSON.stringify(o));if(c.bukti)c.bukti={waktu:c.bukti.waktu};return c};
+function kodeUnik_(){ // 3 digit yang belum dipakai tagihan lain yang masih aktif, supaya nominal transfer bisa dikenali
+  const pakai=new Set(semua_().filter(o=>URUT_AKTIF_.indexOf(o.status)>=0).map(o=>o.kode).filter(Boolean)),pool=[];
+  for(let i=101;i<=999;i++)if(!pakai.has(i))pool.push(i);
+  const a=pool.length?pool:[101,999];return a[Math.floor(Math.random()*a.length)];
+}
+const API_BOLEH_=['apiInfo','apiOtpKirim','apiOtpCek','apiOrder','apiBuat','apiBukti','apiMasukKirim','apiMasukCek','apiSaya','apiAdminData','apiAdminStatus','apiAdminBukti','apiAdminHapus','apiAdminSetting','apiAdminCek'];
 const json_=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 function doPost(e){
   let n;try{n=JSON.parse(e.postData.contents)}catch(err){return ContentService.createTextOutput('OK')}
@@ -105,44 +95,80 @@ function doPost(e){
     try{return json_({ok:true,data:this[n.fn].apply(null,Array.isArray(n.args)?n.args:[])})}
     catch(err){return json_({ok:false,error:String((err&&err.message)||err).replace(/^Error:\s*/,'')})}
   }
-  return webhook_(n);
-}
-function webhook_(n){ // webhook Midtrans (cadangan; jalur utama adalah pengecekan berkala di atas)
-  try{
-    const sig=hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_512,''+n.order_id+n.status_code+n.gross_amount+prop_('MIDTRANS_SERVER_KEY'),Utilities.Charset.UTF_8));
-    if(!same_(sig,n.signature_key||''))return ContentService.createTextOutput('forbidden');
-    lock_(()=>{const o=semua_().find(x=>x.id===n.order_id);if(o&&apply_(o,n))simpanOrder_(o)});
-  }catch(err){}
   return ContentService.createTextOutput('OK');
 }
 
-// ---------- API untuk halaman orang tua (dipanggil lewat google.script.run)
-function apiInfo(){lock_(()=>cekPembayaranKilat_());const s=setting_();return {live:true,waVerif:false,test:TEST_(),setting:s,periode:statusPeriode(s),kuota:kuota_()}}
-function cekPembayaranKilat_(){let b=false;semua_().filter(kedaluwarsa_).forEach(o=>{o.status='batal';simpanOrder_(o)})}
-function kuota_(){const k={};semua_().filter(o=>o.status==='lunas'||o.status==='menunggu').forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k} // kuota = lunas + menunggu bayar
+// ---------- Email pemberitahuan
+function kerangka_(judul,isi){
+  return '<div style="background:#f4f6fa;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#1f2937"><table role="presentation" align="center" width="100%" style="max-width:540px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb"><tr><td style="background-color:#1e3a6e;padding:22px 28px;color:#ffffff"><div style="font-size:12px;letter-spacing:1.5px;opacity:.85">SEKOLAH BINEKAS</div><div style="font-size:20px;font-weight:bold;margin-top:4px">'+judul+'</div></td></tr><tr><td style="padding:26px 28px;font-size:15px;line-height:1.6">'+isi+'</td></tr><tr><td style="background:#f9fafb;padding:16px 28px;font-size:12px;color:#6b7280;border-top:1px solid #e5e7eb">Email otomatis dari sistem pendaftaran ekskul SD Binekas. Mohon tidak membalas email ini.<br>© Sekolah Binekas</td></tr></table></div>';
+}
+const esc_=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp_=n=>'Rp'+String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+function rincian_(o){
+  return '<table role="presentation" width="100%" style="font-size:14px;border-collapse:collapse;margin:14px 0"><tr><td style="padding:6px 0;color:#6b7280">Nomor pendaftaran</td><td style="padding:6px 0;text-align:right"><b>'+esc_(o.id)+'</b></td></tr><tr><td style="padding:6px 0;color:#6b7280">Siswa</td><td style="padding:6px 0;text-align:right">'+esc_(o.siswa.nama)+' · Kelas '+esc_(o.siswa.kelas)+' '+esc_(o.siswa.rombel)+'</td></tr>'
+   +o.items.filter(i=>i.id===i.ekskul).map(i=>'<tr><td style="padding:6px 0;color:#6b7280">Ekskul</td><td style="padding:6px 0;text-align:right">'+esc_(i.nama)+(i.jadwal?'<br><span style="color:#6b7280;font-size:12px">'+esc_(i.jadwal)+'</span>':'')+'</td></tr>').join('')
+   +'<tr><td style="padding:6px 0;color:#6b7280">Nominal transfer</td><td style="padding:6px 0;text-align:right"><b>'+rp_(o.bayar)+'</b></td></tr></table>';
+}
+function kirimEmail_(ke,subjek,judul,isi){ // tidak pernah membuat proses utama gagal
+  try{if(MailApp.getRemainingDailyQuota()<1)return false;MailApp.sendEmail({to:ke,name:'Ekskul SD Binekas',subject:subjek,body:subjek,htmlBody:kerangka_(judul,isi)});return true}catch(e){console.error('email',e);return false}
+}
+function emailLunas_(o){
+  return kirimEmail_(o.siswa.email,'Pembayaran ekskul diterima: '+o.siswa.nama,'Pembayaran Diterima ✅','<p>Yth. Bapak/Ibu '+esc_(o.siswa.ortu)+',</p><p>Pembayaran ekstrakurikuler telah kami terima dan <b>pendaftaran dinyatakan sah</b>. Terima kasih.</p>'+rincian_(o)+'<p style="font-size:13px;color:#4b5563">Simpan email ini sebagai bukti pendaftaran. Ekskul diselenggarakan jika kuota minimal peserta terpenuhi; kami akan menginformasikan bila ada perubahan.</p>');
+}
+function emailTolak_(o,alasan){
+  const base=prop_('SITE_URL');
+  return kirimEmail_(o.siswa.email,'Bukti transfer ekskul perlu diperiksa: '+o.siswa.nama,'Bukti Transfer Belum Sesuai','<p>Yth. Bapak/Ibu '+esc_(o.siswa.ortu)+',</p><p>Bukti transfer yang Anda kirim belum dapat kami terima.</p><p style="background:#fff3df;border-radius:10px;padding:10px 12px"><b>Alasan:</b> '+esc_(alasan||'Nominal atau bukti tidak sesuai.')+'</p>'+rincian_(o)+(base?'<p><a href="'+esc_(base+'?order_id='+o.id)+'" style="background:#15803d;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;display:inline-block">Kirim ulang bukti transfer</a></p>':'<p>Silakan buka halaman pendaftaran dan kirim ulang bukti transfer.</p>'));
+}
+function emailAdminBukti_(o){
+  const ke=prop_('ADMIN_EMAILS').split(',').map(x=>x.trim()).filter(Boolean).join(',');if(!ke)return;
+  const base=prop_('SITE_URL');
+  kirimEmail_(ke,'Bukti transfer baru: '+o.siswa.nama+' ('+rp_(o.bayar)+')','Bukti Transfer Menunggu Dicek','<p>Ada bukti transfer baru yang perlu diperiksa.</p>'+rincian_(o)+(base?'<p><a href="'+esc_(base+'admin.html')+'" style="background:#15803d;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;display:inline-block">Buka halaman admin</a></p>':''));
+}
+
+// ---------- API untuk halaman orang tua
+function apiInfo(){lock_(()=>cekPembayaranBerkala());const s=setting_();return {live:true,waVerif:false,manual:true,setting:s,periode:statusPeriode(s),kuota:kuota_()}}
+function kuota_(){const k={};semua_().filter(o=>o.status==='lunas'||URUT_AKTIF_.indexOf(o.status)>=0).forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k} // kuota = lunas + belum bayar + menunggu dicek
 function apiOtpKirim(b){return otpKirim_(b)}
 function apiOtpCek(b){return otpCek_(b)}
 function apiOrder(id){
-  return lock_(()=>{const o=semua_().find(x=>x.id===String(id));if(!o)throw new Error('Nomor tidak ditemukan');if(segarkan_(o,true))simpanOrder_(o);return o});
+  return lock_(()=>{const o=semua_().find(x=>x.id===String(id));if(!o)throw new Error('Nomor tidak ditemukan');if(segarkan_(o))simpanOrder_(o);return pub_(o)});
 }
 function apiBuat(b){
   b=b||{};const s=b.siswa||{},siswa={nama:clip_(s.nama),kelas:clip_(s.kelas),rombel:clip_(s.rombel),gender:clip_(s.gender),ortu:clip_(s.ortu),wa:clip_(s.wa),email:clip_(s.email)};
   const st=setting_(),per=statusPeriode(st);
   if(per==='belum')throw new Error('Pendaftaran belum dibuka');if(per==='tutup')throw new Error('Pendaftaran sudah ditutup');
-  const m=METODE.find(x=>x.id===b.metode);if(!m)throw new Error('Metode pembayaran tidak valid');
   const t=b.token||{};if(!tandaSah_('email:'+normEmail(siswa.email),t.email))throw new Error('Verifikasi email belum selesai atau sudah kedaluwarsa');
   const h=hitungPesanan(siswa,b.pilihan);
-  const now=new Date(),exp=batasBayar(st,now),menit=Math.max(1,Math.floor((exp-now)/6e4)),uji=TEST_();
-  const o={id:'EKS-'+Utilities.getUuid().replace(/-/g,'').slice(0,16).toUpperCase(),dibuat:now.toISOString(),kedaluwarsa:exp.toISOString(),siswa:siswa,metode:m.id,status:'menunggu',items:h.items,total:h.total,bayar:uji||h.total};
-  const items=uji?[{id:'uji',price:uji,quantity:1,name:'Uji coba pendaftaran ekskul'}]:o.items.map(i=>({id:i.id,price:i.harga,quantity:1,name:i.nama.slice(0,50)}));
-  const base=prop_('SITE_URL')||ScriptApp.getService().getUrl(); // SITE_URL: alamat halaman di GitHub Pages
-  const r=UrlFetchApp.fetch(PROD_()?SNAP_PROD:SNAP_SBX,{method:'post',contentType:'application/json',headers:{Authorization:authMid_(),Accept:'application/json'},muteHttpExceptions:true,
-    payload:JSON.stringify({transaction_details:{order_id:o.id,gross_amount:o.bayar},item_details:items,customer_details:{first_name:siswa.ortu,email:siswa.email,phone:siswa.wa},enabled_payments:m.midtrans,expiry:{start_time:wib_(now),unit:'minutes',duration:menit},callbacks:{finish:base+'?order_id='+o.id}})});
-  let j={};try{j=JSON.parse(r.getContentText())}catch(e){}
-  if(r.getResponseCode()>=300||!j.redirect_url){console.error('Midtrans',r.getResponseCode(),r.getContentText());throw new Error('Gagal membuat pembayaran. Coba lagi sebentar lagi.')}
-  o.url=j.redirect_url;
-  lock_(()=>{simpanOrder_(o);upsertProfil_(siswa)});
-  return o;
+  return lock_(()=>{
+    const now=new Date(),kode=kodeUnik_();
+    const o={id:'EKS-'+Utilities.getUuid().replace(/-/g,'').slice(0,16).toUpperCase(),dibuat:now.toISOString(),kedaluwarsa:batasBayar(st,now).toISOString(),siswa:siswa,metode:'transfer',status:'menunggu',items:h.items,total:h.total,kode:kode,bayar:h.total+kode};
+    simpanOrder_(o);upsertProfil_(siswa);return pub_(o);
+  });
+}
+function simpanBukti_(o,gambar){
+  const m=/^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+\/=]+)$/.exec(String(gambar||''));
+  if(!m)throw new Error('Unggah foto bukti transfer (JPG atau PNG)');
+  if(m[2].length>3.5e6)throw new Error('Foto terlalu besar. Coba foto ulang atau potong gambarnya.');
+  const bytes=Utilities.base64Decode(m[2]);
+  if(bytes.length<500)throw new Error('File bukan foto yang valid');
+  const P=PropertiesService.getScriptProperties();let f=null,id=P.getProperty('BUKTI_FOLDER_ID');
+  if(id){try{f=DriveApp.getFolderById(id)}catch(e){f=null}}
+  if(!f){f=DriveApp.createFolder('Bukti Transfer Ekskul Binekas');P.setProperty('BUKTI_FOLDER_ID',f.getId())}
+  const file=f.createFile(Utilities.newBlob(bytes,m[1],o.id+'-'+Date.now()+(m[1]==='image/png'?'.png':'.jpg')));
+  if(o.bukti&&o.bukti.fileId){try{DriveApp.getFileById(o.bukti.fileId).setTrashed(true)}catch(e){}}
+  o.bukti={fileId:file.getId(),waktu:new Date().toISOString()};
+}
+function apiBukti(b){
+  b=b||{};
+  const o=lock_(()=>{
+    const o=semua_().find(x=>x.id===String(b.id));if(!o)throw new Error('Nomor pendaftaran tidak ditemukan');
+    if(segarkan_(o)){simpanOrder_(o)}
+    if(o.status==='lunas')throw new Error('Pembayaran ini sudah diterima');
+    if(o.status==='batal')throw new Error('Tagihan sudah kedaluwarsa. Silakan daftar ulang.');
+    simpanBukti_(o,b.gambar);o.status='verifikasi';delete o.tolak;simpanOrder_(o);return o;
+  });
+  emailAdminBukti_(o);
+  return pub_(o);
 }
 function apiMasukKirim(b){
   const t=String((b||{}).tujuan||'').trim();if(t.indexOf('@')<0)throw new Error('Masukkan alamat email yang dipakai saat mendaftar');
@@ -156,7 +182,7 @@ function apiMasukCek(b){
 function apiSaya(sesi){
   const p=String(sesi||'').split('|');if(p[0]!=='email'||!tandaSah_('email:'+p[1],p[2]))throw new Error('Sesi berakhir, masuk lagi');
   const pr=cariProfilEmail_(p[1]);if(!pr)throw new Error('Sesi berakhir, masuk lagi');
-  const orders=lock_(()=>semua_().filter(o=>normEmail(o.siswa.email)===pr.email||normWa(o.siswa.wa)===normWa(pr.wa)).map(o=>{if(segarkan_(o,true))simpanOrder_(o);return o}));
+  const orders=lock_(()=>semua_().filter(o=>normEmail(o.siswa.email)===pr.email||normWa(o.siswa.wa)===normWa(pr.wa)).map(o=>{if(segarkan_(o))simpanOrder_(o);return pub_(o)}));
   return {profil:{ortu:pr.ortu,email:pr.email,wa:pr.wa,anak:pr.anak},orders:orders};
 }
 
@@ -169,16 +195,35 @@ function admin_(pin){ // pin = "email\nkata sandi". Email boleh lebih dari satu 
   const ok=prop_('ADMIN_PASSWORD').length>=8&&boleh.indexOf(em)>=0&&same_(pw,prop_('ADMIN_PASSWORD'));
   if(!ok){c.put('adm_gagal',String(g+1),600);Utilities.sleep(1000);throw new Error('Email atau kata sandi salah')}
 }
-function apiAdminData(pin){admin_(pin);return lock_(()=>{cekPembayaranKilat_();return {orders:semua_(),kuota:kuota_(),setting:setting_(),test:TEST_()}})}
-function apiAdminStatus(pin,b){admin_(pin);return lock_(()=>{const o=semua_().find(x=>x.id===b.id);if(!o||['lunas','batal'].indexOf(b.status)<0)throw new Error('Data tidak valid');o.status=b.status;simpanOrder_(o);return o})}
+function apiAdminData(pin){admin_(pin);return lock_(()=>{cekPembayaranBerkala();return {orders:semua_().map(pub_),kuota:kuota_(),setting:setting_()}})}
+function apiAdminStatus(pin,b){ // status: lunas (terima), menunggu (tolak bukti, isi alasan), batal
+  admin_(pin);b=b||{};
+  const r=lock_(()=>{
+    const o=semua_().find(x=>x.id===b.id);if(!o||['lunas','batal','menunggu'].indexOf(b.status)<0)throw new Error('Data tidak valid');
+    const lama=o.status;o.status=b.status;
+    if(b.status==='menunggu'){o.tolak=clip_(b.alasan)||'Nominal atau bukti tidak sesuai.';o.kedaluwarsa=batasBayar(setting_(),new Date()).toISOString()}else delete o.tolak;
+    simpanOrder_(o);return {o:o,lama:lama};
+  });
+  let email=null;
+  if(b.status==='lunas'&&r.lama!=='lunas')email=emailLunas_(r.o);
+  if(b.status==='menunggu'&&r.lama==='verifikasi')email=emailTolak_(r.o,r.o.tolak);
+  return {order:pub_(r.o),email:email};
+}
+function apiAdminBukti(pin,b){
+  admin_(pin);const o=semua_().find(x=>x.id===(b||{}).id);if(!o||!o.bukti||!o.bukti.fileId)throw new Error('Belum ada bukti transfer');
+  const f=DriveApp.getFileById(o.bukti.fileId),bl=f.getBlob();
+  return {gambar:'data:'+bl.getContentType()+';base64,'+Utilities.base64Encode(bl.getBytes()),waktu:o.bukti.waktu};
+}
 function apiAdminHapus(pin,b){admin_(pin);return lock_(()=>{hapusOrder_(b.id);return {ok:true}})}
 function apiAdminCek(pin){admin_(pin);return {diperiksa:cekPembayaranBerkala()}}
 function apiAdminSetting(pin,b){
-  admin_(pin);const pt={},d=/^\d{4}-\d\d-\d\d$/;
+  admin_(pin);const pt={},d=/^\d{4}-\d\d-\d\d$/;b=b||{};
   KATALOG.forEach(e=>{const n=Math.floor(Number((b.pertemuan||{})[e.id]));if(n>0&&n<=60)pt[e.id]=n});
+  const bk=b.rekening||{};
   const s={periode:clip_(b.periode),buka:d.test(b.buka)?b.buka:'',batas:d.test(b.batas)?b.batas:'',hariBayar:Math.min(30,Math.max(1,Math.floor(Number(b.hariBayar))||14)),
-    kelas:Array.from(new Set((Array.isArray(b.kelas)?b.kelas:[]).map(clip_).filter(x=>parseKelas(x)))).slice(0,100),pertemuanDefault:0,pertemuan:pt};
-  PropertiesService.getScriptProperties().setProperty('SETTING',JSON.stringify(s));return s;
+    kelas:Array.from(new Set((Array.isArray(b.kelas)?b.kelas:[]).map(clip_).filter(x=>parseKelas(x)))).slice(0,100),pertemuan:pt,
+    rekening:{bank:clip_(bk.bank),nomor:String(bk.nomor||'').replace(/[^0-9A-Za-z\- ]/g,'').slice(0,40),nama:clip_(bk.nama)}};
+  PropertiesService.getScriptProperties().setProperty('SETTING',JSON.stringify(s));return setting_();
 }
 
 // ---------- Jalankan SEKALI dari editor Apps Script (menu Run > setup)
@@ -186,9 +231,12 @@ function setup(){
   const P=PropertiesService.getScriptProperties();
   if(!P.getProperty('TOKEN_SECRET'))P.setProperty('TOKEN_SECRET',Utilities.getUuid()+Utilities.getUuid());
   ss_();tOrder_();tab_('Profil',['email','wa','orang tua','anak (json)'],[2]);
+  let f;const id=P.getProperty('BUKTI_FOLDER_ID');try{f=id?DriveApp.getFolderById(id):null}catch(e){f=null}
+  if(!f){f=DriveApp.createFolder('Bukti Transfer Ekskul Binekas');P.setProperty('BUKTI_FOLDER_ID',f.getId())}
   ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='cekPembayaranBerkala').forEach(t=>ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('cekPembayaranBerkala').timeBased().everyMinutes(5).create();
-  const kurang=['MIDTRANS_SERVER_KEY','ADMIN_PASSWORD'].filter(k=>!P.getProperty(k));
+  const kurang=['ADMIN_PASSWORD','ADMIN_EMAILS'].filter(k=>!P.getProperty(k));
   Logger.log('Spreadsheet data: https://docs.google.com/spreadsheets/d/'+P.getProperty('SHEET_ID'));
-  Logger.log(kurang.length?'BELUM DIISI di Script properties: '+kurang.join(', '):'Konfigurasi lengkap. Lanjut Deploy > New deployment > Web app.');
+  Logger.log('Folder bukti transfer: '+f.getUrl());
+  Logger.log(kurang.length?'BELUM DIISI di Script properties: '+kurang.join(', '):'Konfigurasi lengkap. Lanjut Deploy > New deployment > Web app. Rekening tujuan diisi di halaman admin > Pengaturan.');
 }

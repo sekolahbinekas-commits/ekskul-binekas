@@ -7,4 +7,4 @@ Halaman statis untuk GitHub Pages. Backend ada di Google Apps Script (lihat "Pan
 3. Di Properti skrip Apps Script, isi `SITE_URL` dengan alamat halaman ini (contoh `https://sekolahbinekas-commits.github.io/ekskul-binekas/`), supaya setelah membayar orang tua kembali ke halaman ini.
 4. Halaman orang tua: `index.html`. Halaman admin: `admin.html` (tidak ada tautannya dari halaman orang tua, dan selalu minta kata sandi).
 
-Jangan menaruh Server Key Midtrans atau kata sandi admin di repo ini. Keduanya hanya ada di Properti skrip.
+Jangan menaruh kata sandi admin di repo ini. Hanya ada di Properti skrip.

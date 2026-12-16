@@ -19,7 +19,7 @@ label{display:block;font-size:13px;margin:10px 0 4px}input,select{font:inherit;w
 .dock{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .note{background:var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}.ok{background:var(--soft)}
 .met{display:block;width:100%;text-align:left;margin-bottom:8px;white-space:normal}.met.pilih{border:2px solid var(--g);background:var(--soft)}
-.chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--warn)}.chip.lunas{background:var(--soft);color:var(--g)}
+.chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--warn)}.chip.lunas{background:var(--soft);color:var(--g)}.chip.verifikasi{background:#e5efff;color:#1d4fa8}.salin{font-size:13px}
 .big{font-size:22px;font-weight:700;letter-spacing:1px;word-break:break-all}footer{text-align:center;margin-top:18px}footer button{border:0;background:none;color:var(--mut);text-decoration:underline}
 .ik{height:96px;display:flex;align-items:center}.ik img{max-height:96px;max-width:100%;width:auto;height:auto}</style></head><body>
 <header><h1>🐝 Ekstrakurikuler Pilihan SD Binekas</h1><p id="sub"></p><div id="masukbar"></div></header>
@@ -31,7 +31,7 @@ const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tgl=d=>new Date(d).toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB';
 const mem={};const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(mem[k]??d)}catch(e){return mem[k]??d}},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let cekInfo='',waVer=true,masukS={},anak=store.get('anak',[]),akun=null,otpS={},LIVE=false,TEST=0,view='siswa',cart=store.get('cart',{}),siswa=store.get('siswa',{}),metode=store.get('metode',''),order=null,setting=SETTING_AWAL,kuota={},msg='',hari='Semua',orders=store.get('orders',[]);
+let cekInfo='',buktiData='',buktiNama='',kirimBusy=false,waVer=true,masukS={},anak=store.get('anak',[]),akun=null,otpS={},LIVE=false,TEST=0,view='siswa',cart=store.get('cart',{}),siswa=store.get('siswa',{}),metode=store.get('metode',''),order=null,setting=SETTING_AWAL,kuota={},msg='',hari='Semua',orders=store.get('orders',[]);
 const RUN=(fn,...a)=>{
  if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(new Error(String((e&&e.message)||e).replace(/^Error:\s*/,'')))) [fn](...a));
  const U=window.API_URL;if(!U)return Promise.reject(new Error('offline'));
@@ -39,6 +39,7 @@ const RUN=(fn,...a)=>{
 async function api(path,body){const q=path.split('?'),p=q[0];
  if(p==='api/info')return RUN('apiInfo');
  if(p==='api/order')return body?RUN('apiBuat',body):RUN('apiOrder',new URLSearchParams(q[1]).get('id'));
+ if(p==='api/bukti')return RUN('apiBukti',body);
  if(p==='api/otp/kirim')return RUN('apiOtpKirim',body);
  if(p==='api/otp/cek')return RUN('apiOtpCek',body);
  if(p==='api/masuk/kirim')return RUN('apiMasukKirim',body);
@@ -52,7 +53,7 @@ async function init(){
  render();
 }
 function sweepSim(){let b=false;orders.forEach(o=>{if(o.status==='menunggu'&&new Date()>new Date(o.kedaluwarsa)){o.status='batal';b=true}});if(b)store.set('orders',orders)}
-function hitungKuota(){if(LIVE)return kuota;const k={};orders.filter(o=>o.status==='lunas'||o.status==='menunggu').forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k}
+function hitungKuota(){if(LIVE)return kuota;const k={};orders.filter(o=>o.status==='lunas'||o.status==='menunggu'||o.status==='verifikasi').forEach(o=>new Set(o.items.map(i=>i.ekskul)).forEach(e=>k[e]=(k[e]||0)+1));return k}
 const pert=id=>{const n=setting.pertemuan[id]||setting.pertemuanDefault;return n?n+' pertemuan':'Jumlah pertemuan menyusul'};
 const periode=()=>LIVE?statusPeriode(setting):'buka'; // mode simulasi tidak dikunci tanggal
 const metodeObj=id=>METODE.find(m=>m.id===id);
@@ -96,44 +97,60 @@ function vRingkas(){
  const exp=batasBayar(setting);
  return `<h2>Pembayaran</h2><div class="card"><b>${esc(siswa.nama)}</b> · Kelas ${esc(siswa.kelas)} ${esc(siswa.rombel)}<div class="mut">Orang tua: ${esc(siswa.ortu)} · ${esc(siswa.wa)} · ${esc(siswa.email)}</div>
  ${h.items.map(i=>`<div class="row"><span>${esc(i.nama)}${i.jadwal?'<br><small class="mut">'+esc(i.jadwal)+'</small>':''}</span><span>${rp(i.harga)}</span></div>`).join('')}<div class="row"><b>Total</b><span class="harga">${rp(h.total)}</span></div></div>
- <div class="card"><b>Pilih cara bayar</b><div style="margin-top:10px">${METODE.map(m=>`<button class="met ${metode===m.id?'pilih':''}" data-met="${m.id}"><b>${m.nama}</b><br><small>${m.ket}</small></button>`).join('')}</div>
- <div class="card" style="background:var(--bg)"><b>Verifikasi sebelum membayar</b><p class="mut">${waVer?'Kami kirim kode 6 angka ke email dan WhatsApp Anda. Keduanya harus diverifikasi.':'Kami kirim kode 6 angka ke email Anda.'}</p>${vOtp('email','Email',siswa.email)}${waVer?vOtp('wa','WhatsApp',siswa.wa):''}</div>
+ <div class="card"><b>Pembayaran lewat transfer bank</b><p class="mut">Setelah verifikasi email, tagihan dibuat lengkap dengan nominal (ada kode unik di 3 angka terakhir) dan nomor rekening. Transfer sesuai nominal, lalu unggah bukti transfer. Admin akan memeriksa dan mengirim konfirmasi ke email Anda.</p></div>
+ <div class="card" style="background:var(--bg)"><b>Verifikasi email</b><p class="mut">${waVer?'Kami kirim kode 6 angka ke email dan WhatsApp Anda. Keduanya harus diverifikasi.':'Kami kirim kode 6 angka ke email Anda.'}</p>${vOtp('email','Email',siswa.email)}${waVer?vOtp('wa','WhatsApp',siswa.wa):''}</div>
  <div class="note">Tagihan harus dibayar sebelum <b>${tgl(exp)}</b>. Lewat dari itu tagihan hangus dan pendaftaran perlu diulang.</div>
  <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="setuju" style="width:auto;margin-top:3px"><span>Saya setuju: ekskul diselenggarakan jika kuota minimal peserta terpenuhi.</span></label>
  <p><button class="pri" data-act="buat" style="width:100%" ${periode()==='buka'?'':'disabled'}>Buat tagihan</button></p><button data-go="pilih">← Ubah pilihan ekskul</button></div>`;
 }
 const vOtp=(k,nama,tujuan)=>{const o=otpS[k]||{};return o.token?`<div class="row"><span>${nama}: ${esc(tujuan)}</span><span class="chip lunas">✓ Terverifikasi</span></div>`:`<div style="margin:8px 0"><div class="row" style="border:0"><span>${nama}: <b>${esc(tujuan)}</b></span><button data-kirim="${k}">${o.kirim?'Kirim ulang kode':'Kirim kode'}</button></div>${o.kirim?`<div style="display:flex;gap:8px"><input data-kode="${k}" inputmode="numeric" maxlength="6" placeholder="Kode 6 angka" value="${esc(o.kode||'')}"><button class="pri" data-cek="${k}">Verifikasi</button></div>${o.demo?`<div class="mut">Simulasi: kode Anda <b>${o.demo}</b></div>`:''}`:''}</div>`};
-const label={menunggu:'Menunggu pembayaran',lunas:'Lunas',batal:'Gagal / kedaluwarsa'};
+const label={menunggu:'Menunggu pembayaran',verifikasi:'Menunggu verifikasi admin',lunas:'Lunas',batal:'Gagal / kedaluwarsa'};
+const nom=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const salinBtn=(v,t)=>`<button class="salin" data-salin="${esc(v)}">${t||'Salin'}</button>`;
 function vBayar(){
- const o=order;if(!o)return '<div class="card">Belum ada tagihan.</div>';const m=metodeObj(o.metode)||{nama:o.metode};
+ const o=order;if(!o)return '<div class="card">Belum ada tagihan.</div>';
+ const rk=setting.rekening||{},ada=rk.bank&&rk.nomor,nominal=o.bayar||o.total;
  let p='';
- if(o.status==='lunas')p=`<div class="note ok"><b>✅ ${LIVE?'Pembayaran diterima':'SIMULASI: tagihan ditandai lunas'}.</b> Simpan nomor pendaftaran ini. Pendaftaran selesai.</div>`;
- else if(o.status==='batal')p='<div class="note">Tagihan gagal atau sudah kedaluwarsa. Silakan daftar ulang.</div><button class="pri" data-act="baru">Daftar ulang</button>';
- else{p=`<div class="note">Bayar sebelum <b>${tgl(o.kedaluwarsa)}</b></div>`+(LIVE?`<a class="btn pri" href="${esc(o.url)}">Bayar sekarang (${m.nama})</a> <button data-act="cek">Cek status</button><p class="mut">Setelah dibayar, status berubah lunas otomatis. Jika belum berubah, tekan Cek status.</p>${cekInfo?`<div class="note">${esc(cekInfo)}</div>`:''}`:`<div class="note"><b>Contoh ${m.nama}</b><br>Di versi tersambung, di sini muncul halaman resmi ${m.nama} dan status berubah lunas otomatis.</div><button class="pri" data-act="sim">Simulasikan pembayaran berhasil</button>`)}
+ if(o.status==='lunas')p=`<div class="note ok"><b>✅ Pembayaran diterima.</b> Pendaftaran selesai. Konfirmasi sudah dikirim ke email ${esc(o.siswa.email||'')}. Simpan nomor pendaftaran ini.</div>`;
+ else if(o.status==='batal')p='<div class="note">Tagihan sudah kedaluwarsa. Silakan daftar ulang.</div><button class="pri" data-act="baru">Daftar ulang</button>';
+ else if(o.status==='verifikasi')p=`<div class="note ok"><b>Bukti transfer sudah dikirim.</b> Admin sedang memeriksa. Setelah disetujui, konfirmasi dikirim ke email ${esc(o.siswa.email||'')}.</div><p><button data-act="cek">Perbarui status</button></p>${cekInfo?`<div class="mut">${esc(cekInfo)}</div>`:''}<p class="mut">Salah kirim bukti? Unggah ulang di bawah, bukti lama diganti.</p>${vUnggah(o)}`;
+ else p=`<div class="note">Transfer sebelum <b>${tgl(o.kedaluwarsa)}</b>. Lewat dari itu tagihan hangus.</div>${o.tolak?`<div class="note" style="background:#fde8e6"><b>Bukti sebelumnya belum diterima:</b> ${esc(o.tolak)}</div>`:''}
+ <div class="card" style="background:var(--bg)"><div class="mut">1. Transfer tepat sejumlah</div><div class="big" style="color:var(--g)">Rp${nom(nominal)}</div><p class="mut" style="margin:4px 0 8px">Tiga angka terakhir (<b>${String(o.kode||'').padStart(3,'0')}</b>) adalah kode unik supaya pembayaran Anda mudah dikenali. Mohon jangan dibulatkan.</p>${salinBtn(nominal,'Salin nominal')}
+ <div class="mut" style="margin-top:14px">ke rekening</div>${ada?`<div class="row"><span>Bank</span><b>${esc(rk.bank)}</b></div><div class="row"><span>No. rekening</span><b>${esc(rk.nomor)}</b></div><div class="row"><span>Atas nama</span><b>${esc(rk.nama||'-')}</b></div><p>${salinBtn(String(rk.nomor).replace(/\D/g,''),'Salin no. rekening')}</p>`:'<div class="note">Nomor rekening belum diatur oleh sekolah. Hubungi admin sekolah.</div>'}</div>
+ <div class="card"><div class="mut">2. Setelah transfer, unggah bukti transfer</div>${vUnggah(o)}</div>`;
  return `<h2>Tagihan</h2><div class="card"><div class="mut">No. pendaftaran</div><div class="big">${esc(o.id)}</div><span class="chip ${o.status}">${label[o.status]}</span>
- <p><b>${esc(o.siswa.nama)}</b> · Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)}</p>${o.items.map(i=>`<div class="row"><span>${esc(i.nama)}${i.jadwal?'<br><small class="mut">'+esc(i.jadwal)+'</small>':''}</span><span>${rp(i.harga)}</span></div>`).join('')}<div class="row"><b>Total</b><span class="harga">${rp(o.total)}</span></div>${o.bayar&&o.bayar!==o.total?`<div class="note" style="margin-top:8px">MODE UJI: yang dibayar hanya ${rp(o.bayar)}</div>`:''}</div><div class="card">${p}</div><button data-act="baru">Daftar siswa lain</button>${akun?' <button data-go="akun">Semua tagihan saya</button>':''}`;
+ <p><b>${esc(o.siswa.nama)}</b> · Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)}</p>${o.items.map(i=>`<div class="row"><span>${esc(i.nama)}${i.jadwal?'<br><small class="mut">'+esc(i.jadwal)+'</small>':''}</span><span>${rp(i.harga)}</span></div>`).join('')}<div class="row"><span>Subtotal</span><span>${rp(o.total)}</span></div>${o.kode?`<div class="row"><span>Kode unik</span><span>${rp(o.kode)}</span></div>`:''}<div class="row"><b>Total transfer</b><span class="harga">${rp(nominal)}</span></div></div><div class="card">${p}</div><button data-act="baru">Daftar siswa lain</button>${akun?' <button data-go="akun">Semua tagihan saya</button>':''}`;
 }
+const vUnggah=o=>`<input type="file" id="bukti" accept="image/*" style="margin:8px 0">${buktiData?`<div><img src="${buktiData}" alt="Pratinjau bukti transfer" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line)"></div>`:'<p class="mut">Pilih foto atau tangkapan layar bukti transfer (JPG/PNG).</p>'}<p><button class="pri" data-act="kirim-bukti" style="width:100%" ${buktiData&&!kirimBusy?'':'disabled'}>${kirimBusy?'Mengirim…':'Saya sudah bayar, kirim bukti transfer'}</button></p>`;
+function kecilkan(file){return new Promise((ok,gagal)=>{
+ if(!/^image\//.test(file.type))return gagal(new Error('File harus berupa gambar (JPG atau PNG)'));
+ const fr=new FileReader();fr.onerror=()=>gagal(new Error('Gagal membaca file'));
+ fr.onload=()=>{const im=new Image();im.onerror=()=>gagal(new Error('File gambar tidak bisa dibuka'));
+  im.onload=()=>{const M=1400,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+   let q=.8,d=c.toDataURL('image/jpeg',q);while(d.length>1.2e6&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}ok(d)};
+  im.src=fr.result};fr.readAsDataURL(file)})}
 function vMasuk(){
  const m=masukS;return `<h2>Masuk / cek pendaftaran</h2><div class="card"><p class="mut">${waVer?'Masukkan email atau nomor WhatsApp':'Masukkan email'} yang dipakai saat mendaftar. Kami kirim kode 6 angka untuk memastikan itu Anda.</p><label>Email atau nomor WhatsApp</label><input id="mtujuan" value="${esc(m.tujuan)}" placeholder="nama@email.com atau 08xxxxxxxxxx" ${m.kirim?'readonly':''}>
  ${m.kirim?`<label>Kode 6 angka</label><input id="mkode" inputmode="numeric" maxlength="6">${m.demo?`<div class="mut">Simulasi: kode Anda <b>${m.demo}</b></div>`:''}<p><button class="pri" data-act="masuk-cek">Masuk</button> <button data-act="masuk-ulang">Ganti</button></p>`:'<p><button class="pri" data-act="masuk-kirim">Kirim kode</button></p>'}</div><button data-go="siswa">← Kembali</button>`;
 }
 function vAkun(){
  const a=akun;if(!a)return vMasuk();
- const mn=a.orders.filter(o=>o.status!=='lunas'&&o.status!=='batal'),sisa=mn.reduce((t,o)=>t+(o.bayar||o.total),0),lunas=a.orders.filter(o=>o.status==='lunas');
- return `<h2>Halo, ${esc(a.ortu)}</h2><div class="card"><div class="mut">${esc(a.email||'')}</div><div class="row"><span>Pendaftaran</span><b>${a.orders.length}</b></div><div class="row"><span>Sudah lunas</span><b>${lunas.length}</b></div><div class="row"><span>Menunggu pembayaran</span><b>${mn.length}${mn.length?' · '+rp(sisa):''}</b></div></div>
+ const mn=a.orders.filter(o=>o.status==='menunggu'),vf=a.orders.filter(o=>o.status==='verifikasi'),sisa=mn.reduce((t,o)=>t+(o.bayar||o.total),0),lunas=a.orders.filter(o=>o.status==='lunas');
+ return `<h2>Halo, ${esc(a.ortu)}</h2><div class="card"><div class="mut">${esc(a.email||'')}</div><div class="row"><span>Pendaftaran</span><b>${a.orders.length}</b></div><div class="row"><span>Sudah lunas</span><b>${lunas.length}</b></div><div class="row"><span>Menunggu pembayaran</span><b>${mn.length}${mn.length?' · '+rp(sisa):''}</b></div>${vf.length?`<div class="row"><span>Menunggu verifikasi admin</span><b>${vf.length}</b></div>`:''}</div>
  <div class="card"><b>Daftarkan ekskul untuk:</b>${a.anak.map((k,i)=>`<div class="row"><span>${esc(k.nama)}<br><small class="mut">Kelas ${esc(k.kelas)} ${esc(k.rombel)}</small></span><button class="pri" data-anak="${i}">Pilih ekskul</button></div>`).join('')||'<p class="mut">Belum ada anak tersimpan.</p>'}<p><button data-act="anak-baru">+ Tambah anak</button></p></div>
- <h2>Semua tagihan</h2>${a.orders.slice().reverse().map(o=>`<div class="card"><div class="row"><b>${esc(o.siswa.nama)}</b><span class="chip ${o.status}">${label[o.status]}</span></div><div class="mut">Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)} · ${esc(o.id)}</div><div class="mut">${o.items.filter(i=>i.id===i.ekskul).map(i=>esc(i.nama)).join(', ')}</div><div class="row"><span>Total</span><b>${rp(o.bayar||o.total)}</b></div><p><button class="pri" data-buka="${esc(o.id)}">${o.status==='lunas'?'Lihat bukti':o.status==='batal'?'Lihat':'Bayar / lihat tagihan'}</button></p></div>`).join('')||'<div class="card mut">Belum ada pendaftaran.</div>'}`;
+ <h2>Semua tagihan</h2>${a.orders.slice().reverse().map(o=>`<div class="card"><div class="row"><b>${esc(o.siswa.nama)}</b><span class="chip ${o.status}">${label[o.status]}</span></div><div class="mut">Kelas ${esc(o.siswa.kelas)} ${esc(o.siswa.rombel)} · ${esc(o.id)}</div><div class="mut">${o.items.filter(i=>i.id===i.ekskul).map(i=>esc(i.nama)).join(', ')}</div><div class="row"><span>Total</span><b>${rp(o.bayar||o.total)}</b></div><p><button class="pri" data-buka="${esc(o.id)}">${o.status==='lunas'?'Lihat bukti':o.status==='batal'?'Lihat':o.status==='verifikasi'?'Lihat status':'Bayar / unggah bukti'}</button></p></div>`).join('')||'<div class="card mut">Belum ada pendaftaran.</div>'}`;
 }
 function simpanAnak(){if(!anak.some(k=>k.nama.toLowerCase()===siswa.nama.toLowerCase()&&k.kelas==siswa.kelas&&k.rombel===siswa.rombel))anak.push({nama:siswa.nama,kelas:siswa.kelas,rombel:siswa.rombel,gender:siswa.gender});store.set('anak',anak)}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.kode){(otpS[t.dataset.kode]=otpS[t.dataset.kode]||{}).kode=t.value;return}if(t.dataset.s){if(t.dataset.s==='kelasPilih'){const k=parseKelas(t.value);siswa.kelas=k?k.kelas:'';siswa.rombel=k?k.rombel:''}if(t.dataset.s==='email')delete otpS.email;if(t.dataset.s==='wa')delete otpS.wa;siswa[t.dataset.s]=t.value;store.set('siswa',siswa)}});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.op){const[a,b]=t.dataset.op.split('.');cart[a][b]=+t.value;store.set('cart',cart);const y=scrollY;render();scrollTo(0,y)}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='bukti'){const f=t.files&&t.files[0];if(!f)return;try{buktiData=await kecilkan(f);msg=''}catch(err){buktiData='';msg=err.message}const y=scrollY;render();scrollTo(0,msg?0:y);return}if(t.dataset.op){const[a,b]=t.dataset.op.split('.');cart[a][b]=+t.value;store.set('cart',cart);const y=scrollY;render();scrollTo(0,y)}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,y=scrollY;
  try{
  if(d.go)return go(d.go);
  if(d.hari){hari=d.hari;return render()}
  if(d.pick){if(d.pick in cart)delete cart[d.pick];else cart[d.pick]={};store.set('cart',cart);render();return scrollTo(0,y)}
- if(d.met){metode=d.met;store.set('metode',metode);render();return scrollTo(0,y)}
- if(d.buka){order=(LIVE&&akun?akun.orders:orders).find(o=>o.id===d.buka);return go('bayar')}
+ if(d.salin!==undefined){try{await navigator.clipboard.writeText(d.salin)}catch(_){const t=document.createElement('textarea');t.value=d.salin;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}const w=b.textContent;b.textContent='✓ Tersalin';setTimeout(()=>{b.textContent=w},1500);return}
+ if(d.buka){buktiData='';cekInfo='';order=(LIVE&&akun?akun.orders:orders).find(o=>o.id===d.buka);return go('bayar')}
  if(d.lokal){const k=anak[d.lokal];Object.assign(siswa,{nama:k.nama,kelas:k.kelas,rombel:k.rombel,gender:k.gender,kelasPilih:k.kelas+' '+k.rombel});store.set('siswa',siswa);cart={};store.set('cart',cart);return render()}
  if(d.anak){const k=akun.anak[d.anak];if(periode()!=='buka')throw new Error('Pendaftaran tidak sedang dibuka');siswa={ortu:akun.ortu,email:akun.email,wa:akun.wa,nama:k.nama,kelas:k.kelas,rombel:k.rombel,gender:k.gender,kelasPilih:k.kelas+' '+k.rombel};cart={};store.set('siswa',siswa);store.set('cart',cart);return go('pilih')}
  if(d.kirim){const k=d.kirim,tujuan=k==='email'?siswa.email:siswa.wa;if(LIVE)await api('api/otp/kirim',{kanal:k,tujuan});const o=otpS[k]={kirim:true,kode:''};if(!LIVE){o.demo=String(Math.floor(100000+Math.random()*900000));o.ans=o.demo}msg='Kode dikirim ke '+tujuan;render();return}
@@ -142,11 +159,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(a==='ke-pilih'){validasiSiswa(siswa);if(periode()!=='buka')throw new Error('Pendaftaran tidak sedang dibuka');pruneCart();return go('pilih')}
  if(a==='ke-ringkas'){if(!Object.keys(cart).length)throw new Error('Pilih minimal satu ekskul');return go('ringkas')}
  if(a==='buat'){
-  if(!metode)throw new Error('Pilih cara pembayaran');if(!otpS.email?.token||(waVer&&!otpS.wa?.token))throw new Error('Verifikasi '+(waVer?'email dan WhatsApp':'email')+' dulu');if(!$('#setuju').checked)throw new Error('Centang persetujuan dulu');
+  if(!otpS.email?.token||(waVer&&!otpS.wa?.token))throw new Error('Verifikasi '+(waVer?'email dan WhatsApp':'email')+' dulu');if(!$('#setuju').checked)throw new Error('Centang persetujuan dulu');
   const h=hitungPesanan(siswa,pilihanList());b.disabled=true;
-  if(LIVE)order=await api('api/order',{siswa,pilihan:pilihanList(),metode,token:{email:otpS.email.token,wa:otpS.wa?.token}});
-  else{const now=new Date();order={id:'EKS-SIM-'+Date.now().toString(36).toUpperCase(),dibuat:now.toISOString(),kedaluwarsa:batasBayar(setting,now).toISOString(),siswa:{...siswa},metode,status:'menunggu',...h,bayar:h.total};orders.push(order);store.set('orders',orders)}
-  simpanAnak();cart={};store.set('cart',cart);if(LIVE&&otpS.email?.token){try{const j=await RUN('apiSaya','email|'+normEmail(siswa.email)+'|'+otpS.email.token);akun={...j.profil,orders:j.orders}}catch(_){}}return go('bayar')}
+  if(LIVE)order=await api('api/order',{siswa,pilihan:pilihanList(),token:{email:otpS.email.token,wa:otpS.wa?.token}});
+  else{const now=new Date();order={id:'EKS-SIM-'+Date.now().toString(36).toUpperCase(),dibuat:now.toISOString(),kedaluwarsa:batasBayar(setting,now).toISOString(),siswa:{...siswa},metode:'transfer',status:'menunggu',...h,kode:100+Math.floor(Math.random()*900),bayar:0};order.bayar=h.total+order.kode;;orders.push(order);store.set('orders',orders)}
+  buktiData='';simpanAnak();cart={};store.set('cart',cart);if(LIVE&&otpS.email?.token){try{const j=await RUN('apiSaya','email|'+normEmail(siswa.email)+'|'+otpS.email.token);akun={...j.profil,orders:j.orders}}catch(_){}}return go('bayar')}
  if(a==='masuk-kirim'){const t=$('#mtujuan').value.trim();if(!t)throw new Error('Isi email atau nomor WhatsApp');const e=t.includes('@')?normEmail(t):normWa(t);
   if(LIVE){await api('api/masuk/kirim',{tujuan:t});masukS={tujuan:t,kirim:true};msg='Jika terdaftar, kode sudah dikirim.'}
   else{const ada=siswa.nama&&(e===normEmail(siswa.email)||e===normWa(siswa.wa));if(!ada)throw new Error('Data tidak ditemukan di perangkat ini (simulasi)');masukS={tujuan:t,kirim:true,demo:String(Math.floor(100000+Math.random()*900000))};masukS.ans=masukS.demo}
@@ -159,8 +176,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(a==='anak-baru'){siswa={ortu:akun.ortu,email:akun.email,wa:akun.wa};cart={};store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
  if(a==='kosong'){otpS={};siswa={};cart={};metode='';store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
  if(a==='baru'){siswa={ortu:siswa.ortu,email:siswa.email,wa:siswa.wa};cart={};store.set('siswa',siswa);store.set('cart',cart);return go('siswa')}
- if(a==='sim'){order.status='lunas';orders=orders.map(o=>o.id===order.id?order:o);store.set('orders',orders);return render()}
- if(a==='cek'){b.disabled=true;b.textContent='Memeriksa…';order=await api('api/order?id='+order.id);const jam=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});cekInfo=order.status==='lunas'?'':'Diperiksa pukul '+jam+': pembayaran belum terdeteksi. Jika sudah membayar, tunggu 1-2 menit lalu tekan Cek status lagi.';return render()}
+ if(a==='kirim-bukti'){if(!buktiData)throw new Error('Pilih foto bukti transfer dulu');kirimBusy=true;render();
+  try{if(LIVE)order=await api('api/bukti',{id:order.id,gambar:buktiData});else{order.status='verifikasi';orders=orders.map(o=>o.id===order.id?order:o);store.set('orders',orders)}
+   if(akun)akun.orders=akun.orders.map(o=>o.id===order.id?order:o);buktiData='';msg=''}finally{kirimBusy=false}return render()}
+ if(a==='cek'){b.disabled=true;b.textContent='Memeriksa…';if(LIVE){order=await api('api/order?id='+order.id);if(akun)akun.orders=akun.orders.map(o=>o.id===order.id?order:o)}const jam=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});cekInfo=order.status==='lunas'?'':'Diperiksa pukul '+jam+': masih menunggu verifikasi admin.';return render()}
  if(a==='cari'){order=await api('api/order?id='+encodeURIComponent($('#cari').value.trim()));return go('bayar')}
  }catch(err){msg=err.message;render();scrollTo(0,0)}
 });
