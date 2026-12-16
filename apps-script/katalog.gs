@@ -6,7 +6,7 @@ const E=(id,ikon,nama,hari,harga,min,sesi,desk,tambahan,ket)=>({id,ikon,nama,har
 // Status pendaftar: biaya dengan baru:true hanya dikenakan jika orang tua memilih "Pendaftar baru".
 const STATUS={id:'status',nama:'Status pendaftar',opsi:[['Pendaftar lama',0],['Pendaftar baru',0]]};
 const KATALOG=[
-E('coding','💻','Animasi Coding','Senin',630000,10,STD,'Pengenalan logika dan visual coding untuk membuat animasi, cerita, dan mini games.'),
+E('coding','💻','Animasi Coding','Senin',600000,10,STD,'Pengenalan logika dan visual coding untuk membuat animasi, cerita, dan mini games.'),
 E('komik','🖍️','Komik','Senin',630000,10,STD,'Belajar menggambar dan membuat cerita lewat komik: karakter, latar, pewarnaan, naskah. Ditutup dengan pameran dan lomba, siswa mendapat cetakan buku komik.'),
 E('bulutangkis','🏸','Bulu Tangkis','Senin',825000,10,STD,'Kelenturan, kekuatan, teknik dasar sampai teknik dan mental bertanding.'),
 E('karayu','🔨','Karayu Edu Art','Senin',1050000,12,STD,'Kegiatan berkarya Karayu Edu Art.'),
