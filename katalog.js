@@ -10,7 +10,6 @@ E('komik','🖍️','Komik','Senin',630000,10,STD,'Belajar menggambar dan membua
 E('bulutangkis','🏸','Bulu Tangkis','Senin',825000,10,STD,'Kelenturan, kekuatan, teknik dasar sampai teknik dan mental bertanding.'),
 E('karayu','🔨','Karayu Edu Art','Senin',1050000,12,STD,'Kegiatan berkarya Karayu Edu Art.'),
 E('basket','🏀','Basket','Senin',700000,12,L('13.30-15.00','15.00-16.30'),'Kebugaran fisik, kelincahan, fokus, kedisiplinan, kepemimpinan, dan kerja sama tim.'),
-E('jimbe','🥁','Jimbe','Selasa',840000,12,STD,'Yan Djembe Ensemble: eksplorasi musik djembe, percaya diri, disiplin, kerja sama.'),
 E('cinema','🎬','Cinema Inovator','Selasa',550000,10,STD,'Membuat film pendek yang menghibur, mendidik, dan menginspirasi.'),
 E('taekwondo','🥋','Taekwondo','Selasa',750000,10,BELA,'Teknik bela diri, fisik dan mental, jalur prestasi Kyorugi dan Poomsae.',
  [STATUS,{id:'seragam',nama:'Seragam',baru:true,opsi:[['Tidak beli',0],['Beli seragam',165000]]}],'Pembelian seragam hanya untuk pendaftar baru.'),
@@ -31,7 +30,7 @@ E('lms','🎤','Little Muslim Speaker','Sabtu',900000,10,L('09.00-10.00','10.00-
 E('padel','🎾','Padel','Sabtu',950000,10,L('08.00-10.00','08.00-10.00','Lapangan Yogya Bojongsoang','Lapangan Cherryfield'),'Olahraga ganda (2 vs 2) untuk kebugaran, refleks, koordinasi, strategi, dan ketangkasan.')
 ];
 // Pendaftaran dibuka 22 Des 2026, ditutup 5 Jan 2027. Tagihan berlaku maksimal 14 hari dan tidak melewati batas tutup.
-const SETTING_AWAL={periode:'Semester 2',pertemuan:{},pertemuanDefault:12,rekening:{bank:'',nomor:'',nama:''},buka:'2026-12-22',batas:'2027-01-05',hariBayar:14,kelas:['1 Gumujeng','1 Someah','2 Gentur','2 Rancage','3 Calakan','3 Rancingeus','3 Singer','4 Gumanti','4 Jatmika','4 Marahmay','5 Binangkit','5 Macakal','5 Rucita','6 Gumilang','6 Sonagar','6 Parigel']};
+const SETTING_AWAL={periode:'Semester 2',pertemuan:{},pertemuanDefault:12,video:{},rekening:{bank:'',nomor:'',nama:''},buka:'2026-12-22',batas:'2027-01-05',hariBayar:14,kelas:['1 Gumujeng','1 Someah','2 Gentur','2 Rancage','3 Calakan','3 Rancingeus','3 Singer','4 Gumanti','4 Jatmika','4 Marahmay','5 Binangkit','5 Macakal','5 Rucita','6 Gumilang','6 Sonagar','6 Parigel']};
 const METODE=[
 ];
 const TZ='+07:00';

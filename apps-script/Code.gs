@@ -289,9 +289,10 @@ function apiAdminCek(pin){admin_(pin);return {diperiksa:cekPembayaranBerkala()}}
 function apiAdminSetting(pin,b){
   admin_(pin);const pt={},d=/^\d{4}-\d\d-\d\d$/;b=b||{};
   KATALOG.forEach(e=>{const n=Math.floor(Number((b.pertemuan||{})[e.id]));if(n>0&&n<=60)pt[e.id]=n});
+  const vd={};KATALOG.forEach(e=>{const u=String((b.video||{})[e.id]||'').trim();if(/^https?:\/\/\S{3,400}$/.test(u))vd[e.id]=u});
   const bk=b.rekening||{};
   const s={periode:clip_(b.periode),buka:d.test(b.buka)?b.buka:'',batas:d.test(b.batas)?b.batas:'',hariBayar:Math.min(30,Math.max(1,Math.floor(Number(b.hariBayar))||14)),
-    kelas:Array.from(new Set((Array.isArray(b.kelas)?b.kelas:[]).map(clip_).filter(x=>parseKelas(x)))).slice(0,100),pertemuan:pt,
+    kelas:Array.from(new Set((Array.isArray(b.kelas)?b.kelas:[]).map(clip_).filter(x=>parseKelas(x)))).slice(0,100),pertemuan:pt,video:vd,
     rekening:{bank:clip_(bk.bank),nomor:String(bk.nomor||'').replace(/[^0-9A-Za-z\- ]/g,'').slice(0,40),nama:clip_(bk.nama)}};
   PropertiesService.getScriptProperties().setProperty('SETTING',JSON.stringify(s));return setting_();
 }
