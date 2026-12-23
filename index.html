@@ -19,7 +19,7 @@ label{display:block;font-size:13px;margin:10px 0 4px}input,select{font:inherit;w
 .dock{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .note{background:var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}.ok{background:var(--soft)}
 .met{display:block;width:100%;text-align:left;margin-bottom:8px;white-space:normal}.met.pilih{border:2px solid var(--g);background:var(--soft)}
-#vmod{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:9999;padding:12px}#vmod.on{display:flex}#vmod .vb{width:min(960px,100%);background:#000;border-radius:12px;overflow:hidden;position:relative}#vmod .vt{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#111;color:#fff;font-weight:600;font-size:14px}#vmod .vt button{background:#fff;color:#111;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer}#vmod iframe,#vmod video{display:block;width:100%;aspect-ratio:16/9;max-height:80vh;border:0;background:#000}
+#vmod{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:9999}#vmod.on{display:flex}#vmod .vb{display:flex;flex-direction:column;width:100%;height:100%}#vmod .vt{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#111;color:#fff;font-weight:600;font-size:15px}#vmod .vt span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vmod .vt button{background:#fff;color:#111;border:0;border-radius:8px;padding:8px 12px;font-weight:700;font-size:14px;cursor:pointer}#vbox{flex:1;min-height:0;display:flex;background:#000}#vbox iframe,#vbox video{flex:1;width:100%;height:100%;border:0;background:#000;object-fit:contain}
 .vid{display:inline-block;margin:8px 0 2px;padding:7px 12px;border:1.5px solid var(--g);color:var(--g);border-radius:10px;font-weight:600;font-size:14px;text-decoration:none;width:max-content}.vid.off{border-color:var(--line);color:var(--mut);font-weight:500;cursor:default}.bahaya{background:#d92d20;color:#fff;border-color:#d92d20}.chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--warn)}.chip.lunas{background:var(--g);color:#fff}.chip.batal{background:#d92d20;color:#fff}.chip.verifikasi{background:#e5efff;color:#1d4fa8}.salin{font-size:13px}
 .big{font-size:22px;font-weight:700;letter-spacing:1px;word-break:break-all}footer{text-align:center;margin-top:18px}footer button{border:0;background:none;color:var(--mut);text-decoration:underline}
 .ik{height:96px;display:flex;align-items:center}.ik img{max-height:96px;max-width:100%;width:auto;height:auto}#bar{position:fixed;top:0;left:0;right:0;height:4px;z-index:99;background:linear-gradient(90deg,transparent,#12823f,#e8730f,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:gerak 1s linear infinite;opacity:0;pointer-events:none;transition:opacity .15s}#bar.on{opacity:1}@keyframes gerak{from{background-position:-50% 0}to{background-position:150% 0}}
@@ -28,7 +28,7 @@ button.proses{opacity:.7;cursor:progress}
 </style></head><body>
 <header><h1>🐝 Ekstrakurikuler Pilihan SD Binekas</h1><p id="sub"></p><div id="masukbar"></div></header>
 <div class="steps" id="steps"></div><main id="app"><div class="card" style="text-align:center">⏳ Memuat data…</div></main><div id="dock"></div>
-<div id="vmod"><div class="vb"><div class="vt"><span id="vjud">Video</span><button type="button" id="vtutup">✕ Tutup</button></div><div id="vbox"></div></div></div>
+<div id="vmod"><div class="vb"><div class="vt"><span id="vjud">Video</span><button type="button" id="vfs">⛶ Layar penuh</button><button type="button" id="vtutup">✕ Tutup</button></div><div id="vbox"></div></div></div>
 <script src="config.js"></script>
 <script src="katalog.js"></script><script src="ikon.js"></script>
 <script>
@@ -228,13 +228,14 @@ document.addEventListener('click',async e=>{perbaruiSesi();const b=e.target.clos
 init();
 
 (function(){const M=document.getElementById('vmod'),B=document.getElementById('vbox');
-function tutup(){M.classList.remove('on');B.innerHTML=''}
-document.getElementById('vtutup').onclick=tutup;M.addEventListener('click',e=>{if(e.target===M)tutup()});
+function tutup(){M.classList.remove('on');B.innerHTML='';document.body.style.overflow='';if(document.fullscreenElement)document.exitFullscreen()}
+document.getElementById('vtutup').onclick=tutup;
+document.getElementById('vfs').onclick=()=>{const v=B.querySelector('video'),t=v||B.querySelector('iframe')||M;try{if(v&&v.webkitEnterFullscreen&&!v.requestFullscreen)v.webkitEnterFullscreen();else if(t.requestFullscreen)t.requestFullscreen();else if(t.webkitRequestFullscreen)t.webkitRequestFullscreen();else alert('Gunakan tombol layar penuh di dalam pemutar video.')}catch(e){}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')tutup()});
 document.addEventListener('click',e=>{const a=e.target.closest('a.vid');if(!a||a.classList.contains('off'))return;
 const u=a.getAttribute('href'),dm=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);let h;
 if(dm)h='<iframe src="https://drive.google.com/file/d/'+dm[1]+'/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>';
 else if(/\.(mp4|webm|mov)(\?|$)/i.test(u))h='<video controls autoplay playsinline src="'+u.replace(/"/g,'&quot;')+'"></video>';
 else return;
-e.preventDefault();e.stopPropagation();const c=a.closest('.card'),n=c&&c.querySelector('h3,b,strong');document.getElementById('vjud').textContent=n?n.textContent:'Video';B.innerHTML=h;M.classList.add('on')},true)})();
+e.preventDefault();e.stopPropagation();const c=a.closest('.card'),n=c&&c.querySelector('h3,b,strong');document.getElementById('vjud').textContent=n?n.textContent:'Video';B.innerHTML=h;M.classList.add('on');document.body.style.overflow='hidden'},true)})();
 </script></body></html>
