@@ -144,6 +144,12 @@ function ujiInvoice(){ // dijalankan manual dari editor: membuat invoice contoh 
   const f=invoicePdf_(o);if(!f)throw new Error('Invoice gagal dibuat, lihat Log eksekusi');
   const file=folderBukti_().createFile(f);console.log('Invoice contoh: '+file.getUrl());return file.getUrl();
 }
+function emailTagihan_(o){ // dikirim saat tagihan dibuat: pengingat agar segera membayar
+  const st=setting_(),rk=st.rekening||{},base=prop_('SITE_URL');
+  const batas=tglId_(o.kedaluwarsa)+', pukul 23.59 WIB';
+  const rek=rk.nomor?'<div style="background:#f4f6fa;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:14px"><div style="color:#6b7280;font-size:12px">Transfer ke</div><div style="font-size:17px;font-weight:bold;letter-spacing:.5px">'+esc_(rk.bank)+' '+esc_(rk.nomor)+'</div><div style="color:#4b5563">a.n. '+esc_(rk.nama)+'</div></div>':'';
+  return kirimEmail_(o.siswa.email,'Segera bayar: tagihan ekskul '+o.siswa.nama+' ('+rp_(o.bayar)+')','Tagihan Ekskul Menunggu Pembayaran','<p>Yth. Bapak/Ibu '+esc_(o.siswa.ortu)+',</p><p>Tagihan pendaftaran ekstrakurikuler sudah dibuat. <b>Mohon segera lakukan pembayaran</b> sebelum <b>'+esc_(batas)+'</b> agar pendaftaran tidak dibatalkan.</p>'+rincian_(o)+rek+'<p style="background:#fff3df;border-radius:10px;padding:10px 12px;font-size:13px">Transfer <b>tepat sebesar '+rp_(o.bayar)+'</b> (sudah termasuk kode unik '+rp_(o.kode||0)+') agar pembayaran mudah kami cocokkan. Setelah transfer, unggah bukti transfer di halaman pembayaran.</p>'+(base?'<p><a href="'+esc_(base+'?order_id='+o.id)+'" style="background:#15803d;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;display:inline-block">Buka halaman pembayaran</a></p>':'')+'<p style="font-size:12px;color:#6b7280">Jika sudah membayar dan mengunggah bukti, abaikan email ini. Invoice akan dikirim setelah pembayaran kami terima.</p>');
+}
 function emailLunas_(o){
   return kirimEmail_(o.siswa.email,'Pembayaran ekskul diterima: '+o.siswa.nama,'Pembayaran Diterima ✅','<p>Yth. Bapak/Ibu '+esc_(o.siswa.ortu)+',</p><p>Pembayaran ekstrakurikuler telah kami terima dan <b>pendaftaran dinyatakan sah</b>. Terima kasih.</p>'+rincian_(o)+'<p style="font-size:13px;color:#4b5563">Simpan email ini sebagai bukti pendaftaran. Ekskul diselenggarakan jika kuota minimal peserta terpenuhi; kami akan menginformasikan bila ada perubahan.</p><p style="font-size:13px;color:#4b5563">Invoice pembayaran terlampir dalam format PDF.</p>',[invoicePdf_(o)].filter(Boolean));
 }
@@ -171,11 +177,13 @@ function apiBuat(b){
   if(per==='belum')throw new Error('Pendaftaran belum dibuka');if(per==='tutup')throw new Error('Pendaftaran sudah ditutup');
   const t=b.token||{};if(!tandaSah_('email:'+normEmail(siswa.email),t.email))throw new Error('Verifikasi email belum selesai atau sudah kedaluwarsa');
   const h=hitungPesanan(siswa,b.pilihan);
-  return lock_(()=>{
+  const hasil=lock_(()=>{
     const now=new Date(),kode=kodeUnik_();
     const o={id:'EKS-'+Utilities.getUuid().replace(/-/g,'').slice(0,16).toUpperCase(),dibuat:now.toISOString(),kedaluwarsa:batasBayar(st,now).toISOString(),siswa:siswa,metode:'transfer',status:'menunggu',items:h.items,total:h.total,kode:kode,bayar:h.total+kode};
-    simpanOrder_(o);upsertProfil_(siswa);return pub_(o);
+    simpanOrder_(o);upsertProfil_(siswa);return o;
   });
+  try{emailTagihan_(hasil)}catch(e){console.error('emailTagihan',e)}
+  return pub_(hasil);
 }
 
 function folderBukti_(){ // folder "Bukti Transfer Ekskul Binekas" di dalam folder "multimedia" (jika ada), kalau tidak ada di My Drive
