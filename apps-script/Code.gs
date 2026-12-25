@@ -30,7 +30,7 @@ const HDR=['id','dibuat','batas bayar','status','metode','total','dibayar','url'
 function ss_(){const id=prop_('SHEET_ID');if(id)return SpreadsheetApp.openById(id);const s=SpreadsheetApp.create('Data Pendaftaran Ekskul Binekas');PropertiesService.getScriptProperties().setProperty('SHEET_ID',s.getId());return s}
 function tab_(nama,hdr,teks){const s=ss_();let t=s.getSheetByName(nama);if(!t){t=s.insertSheet(nama);t.appendRow(hdr);t.setFrozenRows(1);(teks||[]).forEach(c=>t.getRange(1,c,2000,1).setNumberFormat('@'))}return t}
 const tOrder_=()=>tab_('Pendaftar',HDR,[10]);
-function semua_(){const t=tOrder_(),n=t.getLastRow();if(n<2)return [];return t.getRange(2,1,n-1,HDR.length).getValues().map(r=>{const o=JSON.parse(r[14]);o.status=r[3];return o})}
+function semua_(){const t=tOrder_(),n=t.getLastRow();if(n<2)return [];return t.getRange(2,1,n-1,HDR.length).getValues().map(r=>{const o=JSON.parse(r[14]);o.status=r[3];(o.items||[]).forEach(i=>{const j=jadwalKini(o.siswa,i);if(j)i.jadwal=j});return o})}
 function baris_(t,id){const n=t.getLastRow();if(n<2)return 0;const v=t.getRange(2,1,n-1,1).getValues();for(let i=0;i<v.length;i++)if(v[i][0]===id)return i+2;return 0}
 function barisOrder_(o){return [o.id,o.dibuat,o.kedaluwarsa,o.status,o.metode,o.total,o.bayar,o.url||'',aman_(o.siswa.email),String(o.siswa.wa),aman_(o.siswa.nama),o.siswa.kelas,aman_(o.siswa.rombel),o.items.map(i=>i.nama).join('; '),JSON.stringify(o)]}
 function simpanOrder_(o){const t=tOrder_(),b=baris_(t,o.id);if(b)t.getRange(b,1,1,HDR.length).setValues([barisOrder_(o)]);else t.appendRow(barisOrder_(o))}

@@ -24,7 +24,7 @@ E('panahan','🏹','Panahan','Kamis',750000,10,BELA,'Teknik memanah yang benar, 
 E('silat','🤸','Pencak Silat','Kamis',600000,10,BELA,'Mental spiritual, seni budaya, bela diri, olahraga, dan sportivitas.'),
 E('tahfidz','📖','Tahfidz','Kamis',625000,10,STD,'Belajar Al-Quran dengan metode tilawati yang efektif untuk anak.'),
 E('robo','🤖','My Robo','Kamis',720000,10,STD,'Robotik dari rakitan lego sederhana sampai prototipe, melatih berpikir sistematis.'),
-E('futsal','⚽','Futsal','Sabtu',800000,15,L('10.00-11.00','11.00-12.00'),'Teknik sepak bola dan kemampuan berperan dalam tim.'),
+E('futsal','⚽','Futsal','Sabtu',800000,15,L('08.00-10.00','08.00-10.00','Lapangan Yogya Bojongsoang','Lapangan Cherryfield'),'Teknik sepak bola dan kemampuan berperan dalam tim.'),
 E('renang','🏊','Berenang','Sabtu',850000,10,[{id:'pa',label:'Putra',gender:'L',jam:'08.00-09.00'},{id:'pi',label:'Putri',gender:'P',jam:'09.00-10.00'}],'Teknik renang yang benar dan ketahanan mental bertanding.'),
 E('lms','🎤','Little Muslim Speaker','Sabtu',900000,10,L('09.00-10.00','10.00-11.00'),'Public speaking ala Nabi Muhammad SAW: santun, lugas, dan terang.'),
 E('padel','🎾','Padel','Sabtu',950000,10,L('08.00-10.00','08.00-10.00','Lapangan Yogya Bojongsoang','Lapangan Cherryfield'),'Olahraga ganda (2 vs 2) untuk kebugaran, refleks, koordinasi, strategi, dan ketangkasan.')
@@ -53,6 +53,8 @@ function validasiSiswa(siswa){
  if(!/^(\+?62|0)8\d{7,12}$/.test(String(siswa.wa||'').replace(/[\s-]/g,'')))err('Nomor WhatsApp tidak valid');
 }
 const sesiSiswa=(e,siswa)=>e.sesi.find(s=>(!s.kelas||s.kelas.includes(Number(siswa.kelas)))&&(!s.gender||s.gender===siswa.gender));
+// Jadwal selalu diambil dari katalog terbaru, supaya tagihan lama ikut berubah saat jadwal direvisi.
+const jadwalKini=(siswa,i)=>{const e=i.id===i.ekskul&&KATALOG.find(x=>x.id===i.ekskul),s=e&&siswa&&sesiSiswa(e,siswa);return s?e.hari+' '+s.jam:(i.jadwal||'')};
 const bentrokDengan=(e,siswa,ids)=>{const s=sesiSiswa(e,siswa),[a,b]=s.jam.split('-');for(const id of ids){const x=KATALOG.find(k=>k.id===id);if(!x||x.id===e.id||x.hari!==e.hari)continue;const [c,d]=sesiSiswa(x,siswa).jam.split('-');if(a<d&&c<b)return x}return null};
 // Dipakai di browser dan di server, supaya harga dan aturan selalu sama.
 function hitungPesanan(siswa,pilihan){
